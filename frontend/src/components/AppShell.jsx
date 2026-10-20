@@ -41,7 +41,7 @@ function buildNav(user) {
 function Sidebar({ user, onNav }) {
   const items = buildNav(user);
   return (
-    <nav className="flex flex-1 flex-col gap-1 px-3">
+    <nav className="flex flex-1 flex-col gap-0.5 px-3">
       {items.map((it) => (
         <NavLink
           key={it.to}
@@ -50,7 +50,7 @@ function Sidebar({ user, onNav }) {
           onClick={onNav}
           data-testid={`nav-${it.id}`}
           className={({ isActive }) =>
-            `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+            `group flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
               isActive ? "bg-white text-[#1e1b4b] shadow-sm" : "text-indigo-100/80 hover:bg-white/10 hover:text-white"
             }`
           }
@@ -71,17 +71,17 @@ export default function AppShell() {
     navigate("/login");
   };
   const side = (
-    <div className="flex h-full flex-col bg-[#1e1b4b] py-5">
-      <div className="mb-6 px-5"><div className="inline-flex rounded-xl bg-white px-3 py-2"><Wordmark /></div></div>
+    <div className="flex h-full flex-col overflow-y-auto bg-[#1e1b4b] py-4">
+      <div className="mb-4 px-4"><div className="inline-flex rounded-lg bg-white px-3 py-1.5"><Wordmark /></div></div>
       {user.tenant && (
-        <div className="mx-3 mb-5 rounded-xl border border-white/10 bg-white/5 px-3 py-3" data-testid="tenant-badge">
+        <div className="mx-3 mb-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2" data-testid="tenant-badge">
           <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-indigo-300"><Building2 className="h-3 w-3" /> Institution</div>
           <div className="mt-1 text-sm font-semibold text-white leading-snug">{user.tenant.name}</div>
           <div className="text-xs text-indigo-300">{user.tenant.board} · {user.tenant.code}</div>
         </div>
       )}
       <Sidebar user={user} onNav={() => setOpen(false)} />
-      <div className="mx-3 mt-4 flex items-center gap-3 rounded-xl bg-white/5 p-3">
+      <div className="mx-3 mt-3 flex items-center gap-3 rounded-lg bg-white/5 p-2.5">
         <Avatar className="h-9 w-9">
           <AvatarImage src={user.picture} />
           <AvatarFallback className="bg-indigo-500 text-white">{user.name?.[0]}</AvatarFallback>
@@ -100,7 +100,7 @@ export default function AppShell() {
   );
   return (
     <div className="min-h-screen bg-[#f6f7ff]">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">{side}</aside>
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 lg:block">{side}</aside>
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
@@ -112,8 +112,8 @@ export default function AppShell() {
         <Wordmark />
         <span className="w-6" />
       </header>
-      <main className="lg:pl-64">
-        <div className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-10">
+      <main className="app-main lg:pl-60">
+        <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-5 lg:px-6">
           <Outlet />
         </div>
       </main>

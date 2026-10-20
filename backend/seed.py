@@ -252,10 +252,23 @@ async def seed_timetable():
     if not await db.tenants.find_one({"id": TID}) or await db.timetable_slots.find_one({"tenant_id": TID}):
         return
     from routes.timetable import DEFAULT
+    extra = [("priya.nair@greenfield.demo", "Priya Nair", "Mathematics"), ("sameer.khan@greenfield.demo", "Sameer Khan", "Science"),
+             ("kavita.joshi@greenfield.demo", "Kavita Joshi", "English"), ("deepak.rao@greenfield.demo", "Deepak Rao", "Hindi")]
+    grades = {g["id"]: g["name"][6:] for g in await db.grades.find({"tenant_id": TID}, {"_id": 0}).to_list(50)}
+    secs = await db.sections.find({"tenant_id": TID}, {"_id": 0}).to_list(100)
+    target = [s["id"] for s in secs if (grades.get(s["grade_id"]), s["name"]) in (("8", "A"), ("10", "B"), ("9", "A"))]
+    for email, name, subject in extra:
+        if await db.users.find_one({"email": email}):
+            continue
+        u = _user(email, name, ["teacher"])
+        await db.users.insert_one(dict(u))
+        sub = await db.subjects.find_one({"tenant_id": TID, "name": subject}, {"_id": 0})
+        if sub:
+            await db.assignments.update_many({"tenant_id": TID, "subject_id": sub["id"], "section_id": {"$in": target}}, {"$set": {"teacher_id": u["user_id"]}})
     rnd = random.Random(7)
     days = DEFAULT["days"]
     periods = [x["id"] for x in DEFAULT["periods"] if x["type"] == "class"]
-    sections = await db.sections.find({"tenant_id": TID}, {"_id": 0}).to_list(100)
+    sections = secs
     assigns = await db.assignments.find({"tenant_id": TID}, {"_id": 0}).to_list(500)
     busy, docs, load = set(), [], {}
     for sec in sections:
@@ -269,10 +282,10 @@ async def seed_timetable():
                 for _ in range(len(order)):
                     a = order[k % len(order)]
                     k += 1
-                    if (a["teacher_id"], d, pid) not in busy and load.get((a["teacher_id"], d), 0) < 5:
+                    if (a["teacher_id"], d, pid) not in busy and load.get((a["teacher_id"], d), 0) < 7:
                         placed = a
                         break
-                doc = {"id": new_id(), "tenant_id": TID, "section_id": sec["id"], "day": d, "period_id": pid, "room": f"R-{sec['name']}{rnd.randint(1, 3)}",
+                doc = {"id": new_id(), "tenant_id": TID, "section_id": sec["id"], "day": d, "period_id": pid, "room": f"R-{grades.get(sec['grade_id'], '')}{sec['name']}",
                        "updated_by": "Seed", "updated_at": now_iso()}
                 if placed:
                     busy.add((placed["teacher_id"], d, pid))

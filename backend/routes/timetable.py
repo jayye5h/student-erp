@@ -1,3 +1,4 @@
+import re
 from datetime import date, timedelta
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException
@@ -58,14 +59,21 @@ async def get_structure(tid):
     return (t or {}).get("timetable") or DEFAULT
 
 
+def _d(d: str):
+    try:
+        return date.fromisoformat(d)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Invalid date, use YYYY-MM-DD")
+
+
 def week_bounds(d: str):
-    dt = date.fromisoformat(d) if d else date.today()
+    dt = _d(d) if d else date.today()
     mon = dt - timedelta(days=dt.weekday())
     return mon, mon + timedelta(days=6)
 
 
 def day_key(d: str):
-    return DAY_KEYS[date.fromisoformat(d).weekday()]
+    return DAY_KEYS[_d(d).weekday()]
 
 
 async def _can_view_section(r: Repo, p: Principal, section_id):
@@ -92,7 +100,13 @@ async def save_structure(body: StructureIn, p: Principal = Depends(require("time
     if not body.periods:
         raise HTTPException(400, "Add at least one period")
     periods = []
+    seen = set()
     for x in body.periods:
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x.start or "") or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x.end or ""):
+            raise HTTPException(400, f"Times for {x.name or '(unnamed)'} must be HH:MM")
+        if x.id and x.id in seen:
+            raise HTTPException(400, "Duplicate period id")
+        seen.add(x.id)
         if x.type not in ("class", "break") or not x.name.strip() or x.start >= x.end:
             raise HTTPException(400, f"Invalid period: {x.name or '(unnamed)'} — check name, type and times")
         periods.append({**x.model_dump(), "id": x.id or new_id("p")})

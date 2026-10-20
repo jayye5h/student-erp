@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Brand";
 
 const HERO = "/img/hero-classroom.jpg";
-const HERO_2 = "/img/classroom-2.jpg";
+const HERO_2 = "/img/students-duo.jpg";
 const HERO_PILLS = ["Admissions", "Student 360", "Attendance", "Timetable", "Exams & report cards", "Parent portal"];
 
 const MODULES = [
@@ -79,15 +79,15 @@ function Hero() {
           </div>
         </div>
         <div className="relative hidden lg:col-span-5 lg:block fade-up" style={{ animationDelay: "150ms" }}>
-          <div className="ml-auto mt-6 w-80 overflow-hidden rounded-3xl border-4 border-white/90 shadow-2xl rotate-2">
-            <img src={HERO_2} alt="Girl in school uniform standing with classmates in an Indian classroom" className="h-96 w-full object-cover" />
+          <div className="ml-auto w-[22rem] overflow-hidden rounded-3xl border-4 border-white/90 shadow-2xl rotate-2">
+            <img src={HERO_2} alt="Two smart Indian school students, a girl and a boy in uniform, holding books in a classroom" className="h-[26rem] w-full object-cover object-top" />
           </div>
-          <div className="absolute left-0 top-16 w-56 rounded-2xl border border-white/20 bg-white/15 p-4 text-white shadow-xl backdrop-blur-xl">
+          <div className="absolute -left-6 top-6 w-52 rounded-2xl border border-white/20 bg-[#1e1b4b]/70 p-3.5 text-white shadow-xl backdrop-blur-xl">
             <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-indigo-100"><CalendarCheck className="h-3.5 w-3.5 text-[#fde047]" /> Today, Class 10-A</div>
-            <div className="mt-2 text-sm font-bold">Attendance marked in seconds</div>
-            <div className="mt-1 text-xs text-indigo-100">Parents of absent students alerted by SMS</div>
+            <div className="mt-1.5 text-sm font-bold">Attendance in seconds</div>
+            <div className="mt-0.5 text-xs text-indigo-100">Parents of absentees alerted by SMS</div>
           </div>
-          <div className="absolute -bottom-4 left-10 w-60 rounded-2xl bg-white p-4 shadow-xl">
+          <div className="absolute -bottom-6 -left-2 w-56 rounded-2xl bg-white p-3.5 shadow-xl">
             <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-violet-600"><Brain className="h-3.5 w-3.5" /> AI report remarks</div>
             <div className="mt-1 text-sm font-bold text-[#1e1b4b]">Drafted from real marks and attendance</div>
           </div>

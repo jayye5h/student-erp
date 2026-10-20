@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TodayTimetable, SubjectPerformance, MonthlyAttendance, ProfileCard, Onboarding } from "@/components/FamilyPanels";
 
 const DOT = { Present: "bg-emerald-500", Absent: "bg-rose-500", Late: "bg-amber-500", Leave: "bg-indigo-500", "Half-Day": "bg-orange-400" };
 
@@ -53,11 +54,14 @@ export function LeaveDialog({ studentId, onDone }) {
 function ChildView({ c, isParent, reload }) {
   return (
     <div className="grid gap-6 lg:grid-cols-3">
+      <TodayTimetable c={c} />
+      <SubjectPerformance c={c} />
+      <div className="space-y-6"><ProfileCard c={c} isParent={isParent} />{isParent && <Onboarding c={c} />}</div>
       <Panel title="Last 14 school days" className="lg:col-span-2" testid="child-attendance-strip">
         <div className="flex flex-wrap gap-2">
           {c.recent.map((a) => (
-            <div key={a.date} className="flex w-14 flex-col items-center gap-1 rounded-xl border border-indigo-50 py-2 text-[10px] text-slate-500" title={a.status}>
-              <span className={`h-3 w-3 rounded-full ${DOT[a.status] || "bg-slate-300"}`} />{a.date.slice(5)}
+            <div key={a.date} className="flex w-12 flex-col items-center gap-1 rounded-lg border border-indigo-50 py-1.5 text-[10px] text-slate-500" title={a.status}>
+              <span className={`h-3 w-3 rounded-full ${DOT[a.status] || "bg-slate-300"}`} />{a.date.slice(8)}/{a.date.slice(5, 7)}
             </div>
           ))}
         </div>
@@ -65,6 +69,7 @@ function ChildView({ c, isParent, reload }) {
           {Object.entries(c.attendance.counts).map(([k, v]) => <span key={k}><b>{v}</b> {k}</span>)}
         </div>
       </Panel>
+      <MonthlyAttendance c={c} />
       <Panel title="Report cards" testid="child-report-cards">
         {c.report_cards.length === 0 ? <Empty text="No published report cards yet" /> : c.report_cards.map((r) => (
           <Link key={r.id} to={`/app/report-cards/${r.id}`} data-testid={`child-report-${r.id}`} className="lift mb-2 flex items-center justify-between rounded-xl border border-indigo-100 px-4 py-3">

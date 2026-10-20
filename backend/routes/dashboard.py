@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from routes.timetable import get_structure, DAY_KEYS
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -81,10 +82,31 @@ async def family_dash(p: Principal = Depends(current_principal)):
     r = Repo(p)
     kids = await r.find("students", {"$or": [{"parent_user_ids": p.user_id}, {"user_id": p.user_id}]})
     grades = {g["id"]: g["name"] for g in await r.find("grades")}
-    sections = {s["id"]: s["name"] for s in await r.find("sections")}
+    sec_docs = {s["id"]: s for s in await r.find("sections")}
+    sections = {k: v["name"] for k, v in sec_docs.items()}
+    subj = {s["id"]: s["name"] for s in await r.find("subjects")}
+    tnames = {u["user_id"]: u["name"] for u in await r.find("users", {"roles": "teacher"}, proj={"user_id": 1, "name": 1})}
+    st = await get_structure(p.tenant_id)
+    dk = DAY_KEYS[date.today().weekday()]
     out = []
     for s in kids:
         ay = s["current"]["academic_year_id"]
+        sec_id = s["current"]["section_id"]
+        slots = {x["period_id"]: x for x in await r.find("timetable_slots", {"section_id": sec_id, "day": dk})}
+        subs = {x["period_id"]: x for x in await r.find("substitutions", {"section_id": sec_id, "date": today_str()})}
+        periods = []
+        if dk in st["days"]:
+            for pr in st["periods"]:
+                sl = slots.get(pr["id"], {})
+                sb = subs.get(pr["id"])
+                periods.append({**pr, "subject": subj.get(sl.get("subject_id")) or sl.get("label") or "", "teacher": tnames.get(sl.get("teacher_id"), ""),
+                                "room": sl.get("room", ""), "substitute": tnames.get(sb["substitute_teacher_id"]) if sb else None})
+        months = {}
+        for a in await r.find("attendance", {"student_id": s["id"], "academic_year_id": ay}, proj={"date": 1, "status": 1}):
+            m = months.setdefault(a["date"][:7], {"month": a["date"][:7]})
+            m[a["status"]] = m.get(a["status"], 0) + 1
+        latest = await r.find("report_cards", {"student_id": s["id"], "status": "Published"}, sort=[("published_at", -1)], limit=1)
+        sec = sec_docs.get(sec_id, {})
         today = await r.find_one("attendance", {"student_id": s["id"], "date": today_str()})
         recent = await r.find("attendance", {"student_id": s["id"]}, sort=[("date", -1)], limit=14, proj={"date": 1, "status": 1})
         exams = await r.find("exams", {"grade_id": s["current"]["grade_id"], "academic_year_id": ay}, sort=[("start_date", 1)])
@@ -93,7 +115,13 @@ async def family_dash(p: Principal = Depends(current_principal)):
                     "roll_no": s["current"]["roll_no"], "today": today["status"] if today else None, "recent": recent[::-1],
                     "attendance": await attendance_stats(r, s["id"], ay), "exams": exams, "report_cards": cards,
                     "leaves": await r.find("leaves", {"student_id": s["id"]}, sort=[("created_at", -1)], limit=10),
-                    "onboarding": s.get("onboarding", [])})
+                    "onboarding": s.get("onboarding", []), "today_periods": periods, "day": dk,
+                    "months": sorted(months.values(), key=lambda x: x["month"]),
+                    "subject_performance": [{"subject": x["subject"], "percentage": x["percentage"], "grade": x["grade"]} for x in (latest[0]["subjects"] if latest else [])],
+                    "latest_card": {k: latest[0].get(k) for k in ("id", "academic_year", "overall", "rank", "class_size", "ai_remark", "teacher_remark")} if latest else None,
+                    "profile": {"dob": s.get("dob"), "blood_group": s.get("blood_group"), "house": s.get("house"), "parent_name": s.get("parent_name"),
+                                "parent_mobile": s.get("parent_mobile"), "admission_date": s.get("admission_date"),
+                                "class_teacher": tnames.get(sec.get("class_teacher_id"), ""), "academic_year": s["current"].get("academic_year")}})
     notes = await r.find("notifications", {"student_id": {"$in": [k["id"] for k in kids]}, "channel": "in_app"}, sort=[("created_at", -1)], limit=20)
     return {"children": out, "notifications": notes}
 

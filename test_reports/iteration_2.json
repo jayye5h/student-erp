@@ -1,0 +1,46 @@
+{
+  "summary": "Tested iteration-2 features end to end: pre-filled login, the redesigned landing hero, the Timetable module (structure editor, class grid, slot dialog, clash check, week navigation, substitutions, My week, read-only parent/student/teacher views), the messaging-status banner and SMS/in-app statuses, plus a regression smoke of the admin dashboard and class-teacher attendance. All requested flows work in both the API and the UI. Backend pytest: 20/22 passed. The 2 failures are 500 errors when a date is malformed. The main data-quality issue is the seeded timetable: Class 8-A and 10-B have no subject periods at all (48/48 are Library/Games/Art/Music), and 9-A is only half filled.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/timetable/section/{id}?date=notadate, GET /api/timetable/teacher/me?date=bad, GET /api/timetable/day?date=bad, POST /api/timetable/substitutions {date:'bad'}", "issue": "date.fromisoformat ValueError is not caught, so these return 500 (backend log: 'Invalid isoformat string'). Should validate the date and return 400/422."},
+      {"endpoint": "seed.py seed_timetable", "issue": "With only 4 teachers and a cap of 5 periods per teacher per day, teachers run out after the first sections. Result: 10-A and 9-B have 48 subject slots each, 9-A has 24 subject + 24 activity, and 8-A and 10-B have 0 subject slots (all 48 are Library/Games/Art & Craft/Music). The demo looks unrealistic and leaves 10-B with no teachers to substitute. Add more demo teachers or relax the cap, then reseed. Rooms are also named R-<section letter><n> only, so 9-B and 10-B share 'R-B1'."},
+      {"endpoint": "PUT /api/timetable/structure", "issue": "Times are compared as strings, so the format must be HH:MM ('8:00' would sort wrongly). Duplicate period ids are not rejected. Consider a regex validator and a uniqueness check."},
+      {"endpoint": "POST /api/timetable/substitutions", "issue": "Any date is accepted, including past dates, with no check that it falls in the current academic year. Also no check that the original teacher's slot on that date is not already covered (the old one is silently replaced via delete+insert, which is acceptable)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "StructureEditor Add period", "issue": "A new period defaults to start = end = the last period's end (e.g. 14:10-14:10), so Save always fails with 'Invalid period: Period 9' until the user edits the end time. Default the end to start + 40 minutes.", "selector": "[data-testid='tt-add-period-btn']", "priority": "LOW"},
+      {"component": "Substitutions cancel", "issue": "Cancelling a substitution shows no success toast; the row just disappears. Admins get no confirmation.", "selector": "[data-testid^='sub-cancel-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Timetable grids", "issues": ["The table uses auto layout, so column widths are uneven (the column holding a substitution or the selected date is noticeably wider, and an empty Sun column is narrow). Use table-fixed / equal column widths.", "Day headers show dates as MM-DD (e.g. '10-21'). Indian schools expect DD-MM or '21 Oct'.", "The week picker and the substitution date use the browser's native date input (shows mm/dd/yyyy) instead of the shadcn Calendar/Popover.", "The page-level week navigator stays visible on the Substitutions and Periods & days tabs, where it does nothing (Substitutions has its own date field). Confusing."]},
+      {"screen": "Landing hero", "issues": ["The floating 'Today, Class 10-A' card overlaps the secondary photo card, and the end of 'alerted by SMS' runs under the photo edge at 1920px."]},
+      {"screen": "Logs notifications", "issues": ["Old in-app notifications created before this change (e.g. result.published) still show 'Logged (not sent)'. Only new in-app entries show 'Delivered'. Consider migrating channel=in_app records to Delivered."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_timetable_api.py", "/app/test_reports/pytest/pytest_timetable.xml"],
+  "action_items": [
+    "Validate the date query/body parameters in the timetable routes (section, teacher/me, day, substitutions) and return 400 instead of 500",
+    "Fix seed_timetable so every section gets subject periods (add teachers or relax the per-day cap); right now 8-A and 10-B have no subjects at all",
+    "Add period: default the end time to start + 40 min so saving does not fail",
+    "Show a toast when a substitution is cancelled",
+    "Optional: equal-width timetable columns, DD-MM date headers, a shadcn date picker, and hiding the week nav on the Substitutions/Periods tabs"
+  ],
+  "critical_code_review_comments": [
+    "timetable.py: date.fromisoformat is used in week_bounds and day_key with no try/except (causes the 500s)",
+    "Timetable.jsx shift(): new Date('YYYY-MM-DD') is parsed as UTC and then formatted in local time, so in negative-UTC timezones prev/next week can land one day off (fine for IST)",
+    "set_slot clash check and add_sub busy check use read-then-write with no transaction or unique index on (teacher_id, day, period_id), so two concurrent requests could double-book a teacher (low risk)",
+    "Substitutions cancel swallows errors after a toast but always calls mutate; there is no confirmation dialog before deleting"
+  ],
+  "updated_files": ["/app/backend/tests/test_timetable_api.py"],
+  "success_rate": {"backend": "91% (20/22; the 2 failures are 500s on invalid dates)", "frontend": "100% of requested flows working; minor UX/design items only"},
+  "test_credentials": "Used /app/memory/test_credentials.md (admin@greenfield.demo, teacher@, meera.iyer@, parent@, student@, admin@apex.demo, all Demo@1234). Login page pre-fills admin@greenfield.demo / Demo@1234 and Sign in reaches /app as Institution Admin.",
+  "seed_data_creation": "None kept. Timetable structure restored to DEFAULT (Mon-Sat, p1..p8 + b1/b2 with the same ids; now stored explicitly on the tenant doc instead of absent). All 240 seeded slots restored from a pre-test backup (48 per section, same ids). All test substitutions and timetable.substitution notifications deleted. Note: the attendance smoke test overwrote and then deleted seeded 10-A attendance for 2026-09-30 (8 records). I re-inserted them as all 'Present' (marked_by Seed), so the original random Absent/Late values for that day are lost. Audit-log entries from testing remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the timetable tests with: cd /app/backend && python -m pytest tests/test_timetable_api.py -n0 (pytest.ini enables xdist; parallel workers race on the module backup/restore fixture). The test fixture backs up and restores the timetable structure and slots and removes TEST_ substitutions and substitution notifications. Grade names are 'Class 8/9/10'. Section ids: 10-A 36ac98685a5f, 9-B 395ecace3525, 9-A 92492e0ae8ff, 8-A c4471e711cc2, 10-B f3dbbfc1c3b0. Server date is Oct 2026 (today 2026-10-20 is a Tuesday). Only 4 teachers exist, so each period has at most 1 free teacher for substitution. Radix Select options in the substitution assign dropdown sometimes don't register with force=True; click without force.",
+  "rca of the issue": "500 on bad date: week_bounds/day_key call date.fromisoformat on raw strings with no validation. Empty sections in the seed: seed_timetable loops over sections in order with a global per-teacher-day load cap of 5 and only 4 teachers (20 teacher-periods per day vs 40 needed), so later sections (8-A, 10-B) never get a teacher and fall back to random activity labels."
+}

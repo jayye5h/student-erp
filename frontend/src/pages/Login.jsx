@@ -1,18 +1,31 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Loader2, ShieldCheck, Building2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, errMsg } from "@/lib/api";
 import { useAuth, homePath } from "@/context/AuthContext";
 import { Logo } from "@/components/Brand";
 
+const PRESETS = {
+  staff: { email: "admin@greenfield.demo", password: "Demo@1234" },
+  parent: { email: "parent@greenfield.demo", password: "Demo@1234" },
+  student: { email: "student@greenfield.demo", password: "Demo@1234" },
+};
+
 export default function Login() {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("admin@greenfield.demo");
-  const [password, setPassword] = useState("Demo@1234");
+  const [mode, setMode] = useState("staff");
+  const [email, setEmail] = useState(PRESETS.staff.email);
+  const [password, setPassword] = useState(PRESETS.staff.password);
+  const pick = (m) => {
+    setMode(m);
+    setEmail(PRESETS[m].email);
+    setPassword(PRESETS[m].password);
+    setError("");
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -66,14 +79,34 @@ export default function Login() {
         <div className="w-full max-w-sm fade-up">
           <div className="mb-8 lg:hidden"><Logo className="h-10" /></div>
           <h1 className="text-3xl font-extrabold text-[#1e1b4b]">Sign in</h1>
-          <p className="mt-1 text-sm text-slate-500">Use the account your institution registered for you.</p>
+          <p className="mt-1 text-sm text-slate-500">Choose how you're signing in.</p>
 
-          <Button data-testid="login-google-btn" onClick={google} variant="outline" className="mt-8 h-11 w-full rounded-xl border-indigo-200 font-semibold">
+          <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-indigo-50 p-1" role="tablist">
+            {[["staff", "School admin / staff", Building2], ["family", "Parent / Student", Users]].map(([k, l, Icon]) => {
+              const active = k === "staff" ? mode === "staff" : mode !== "staff";
+              return (
+                <button key={k} type="button" role="tab" aria-selected={active} data-testid={`login-mode-${k}`} onClick={() => pick(k === "staff" ? "staff" : "parent")}
+                  className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${active ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500 hover:text-indigo-700"}`}>
+                  <Icon className="h-3.5 w-3.5" /> {l}
+                </button>
+              );
+            })}
+          </div>
+          {mode !== "staff" && (
+            <div className="mt-3 flex gap-2" data-testid="login-family-switch">
+              {[["parent", "I'm a parent"], ["student", "I'm a student"]].map(([k, l]) => (
+                <button key={k} type="button" data-testid={`login-as-${k}`} onClick={() => pick(k)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium ${mode === k ? "border-indigo-600 bg-indigo-600 text-white" : "border-indigo-200 text-indigo-700"}`}>{l}</button>
+              ))}
+            </div>
+          )}
+
+          <Button data-testid="login-google-btn" onClick={google} variant="outline" className="mt-5 h-11 w-full rounded-xl border-indigo-200 font-semibold">
             <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" aria-hidden><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.8-5.5 3.8-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.2 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"/></svg>
             Continue with Google
           </Button>
 
-          <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
+          <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
             <div className="h-px flex-1 bg-indigo-100" /> or with email <div className="h-px flex-1 bg-indigo-100" />
           </div>
 

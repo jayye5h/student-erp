@@ -39,13 +39,13 @@ export function WeekGrid({ structure, dates, cell, onCell, testid = "tt-grid" })
   const tk = todayKey();
   return (
     <div className="overflow-x-auto rounded-2xl border border-indigo-100 bg-white" data-testid={testid}>
-      <table className="w-full min-w-[760px] border-collapse text-sm">
+      <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
         <thead>
           <tr className="bg-[#1e1b4b] text-white">
             <th className="w-32 p-3 text-left text-xs font-semibold">Period</th>
             {structure.days.map((d) => (
               <th key={d} className={`p-3 text-left text-xs font-semibold ${d === tk && dates?.[d] === iso(new Date()) ? "bg-indigo-600" : ""}`}>
-                {d}{dates?.[d] && <div className="font-normal text-indigo-200">{dates[d].slice(5)}</div>}
+                {d}{dates?.[d] && <div className="font-normal text-indigo-200">{new Date(dates[d]).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</div>}
               </th>
             ))}
           </tr>
@@ -190,7 +190,7 @@ function Substitutions() {
     }
   };
   const cancel = async (id) => {
-    await api.delete(`/timetable/substitutions/${id}`).catch((e) => toast.error(errMsg(e)));
+    await api.delete(`/timetable/substitutions/${id}`).then(() => toast.success("Substitution cancelled")).catch((e) => toast.error(errMsg(e)));
     mutate();
   };
   const pname = (pid) => data?.structure.periods.find((x) => x.id === pid);
@@ -262,7 +262,7 @@ function StructureEditor() {
         ))}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="outline" data-testid="tt-add-period-btn" onClick={() => { const last = f.periods[f.periods.length - 1]; setF({ ...f, periods: [...f.periods, { name: `Period ${f.periods.filter((x) => x.type === "class").length + 1}`, start: last?.end || "08:00", end: last?.end || "08:40", type: "class" }] }); }}><Plus className="mr-1 h-4 w-4" /> Add period</Button>
+        <Button variant="outline" data-testid="tt-add-period-btn" onClick={() => { const last = f.periods[f.periods.length - 1]; const st = last?.end || "08:00"; const [h, m] = st.split(":").map(Number); const t = h * 60 + m + 40; const en = `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; setF({ ...f, periods: [...f.periods, { name: `Period ${f.periods.filter((x) => x.type === "class").length + 1}`, start: st, end: en, type: "class" }] }); }}><Plus className="mr-1 h-4 w-4" /> Add period</Button>
         <Button data-testid="tt-structure-save-btn" onClick={save} className="bg-indigo-600"><Save className="mr-2 h-4 w-4" /> Save structure</Button>
       </div>
       <p className="mt-3 text-xs text-slate-500">Removing a period or a day also clears the timetable entries scheduled in it.</p>
@@ -296,13 +296,14 @@ export default function Timetable() {
   const manager = has("institution_admin", "principal");
   const teacher = has("teacher");
   const staff = manager || teacher || has("admission_staff");
+  const [tab, setTab] = useState(teacher && !manager ? "mine" : "class");
   const sectionPicker = <Pick testid="tt-section-select" value={section} onChange={setSection} placeholder="Choose section" items={(sortedSections || []).map((s) => ({ value: s.id, label: sectionLabel(s.id) }))} />;
   return (
     <div>
       <PageHeader eyebrow="Timetable" title="Weekly timetable" subtitle={manager ? "Click any period to schedule it. Teacher clashes are blocked; substitutions show for the chosen week." : "Each day's periods, with substitutions for this week."}
-        actions={<WeekNav date={date} setDate={setDate} />} />
+        actions={(!staff || tab === "class" || tab === "mine") && <WeekNav date={date} setDate={setDate} />} />
       {!staff ? <FamilyView date={date} /> : (
-        <Tabs defaultValue={teacher && !manager ? "mine" : "class"}>
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="mb-6 flex h-auto flex-wrap justify-start bg-white p-1">
             {teacher && <TabsTrigger value="mine" data-testid="tt-tab-mine" className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white"><CalendarDays className="mr-1 h-4 w-4" /> My week</TabsTrigger>}
             <TabsTrigger value="class" data-testid="tt-tab-class" className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white"><CalendarDays className="mr-1 h-4 w-4" /> Class timetable</TabsTrigger>

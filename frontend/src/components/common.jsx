@@ -11,11 +11,11 @@ export function Loader({ full }) {
 
 export function PageHeader({ eyebrow, title, subtitle, actions }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between fade-up">
+    <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between fade-up">
       <div>
-        {eyebrow && <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-600">{eyebrow}</div>}
-        <h1 data-testid="page-title" className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1e1b4b]">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500 max-w-2xl">{subtitle}</p>}
+        {eyebrow && <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-600">{eyebrow}</div>}
+        <h1 data-testid="page-title" className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#1e1b4b]">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-sm text-slate-500 max-w-2xl">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -33,17 +33,17 @@ const TONES = {
 
 export function StatCard({ label, value, icon: Icon, tone = "indigo", hint, testid }) {
   return (
-    <div data-testid={testid} className="surface lift p-5">
+    <div data-testid={testid} className="surface lift p-4">
       <div className="flex items-start justify-between">
-        <div className="text-xs font-medium uppercase tracking-wider text-slate-500">{label}</div>
+        <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">{label}</div>
         {Icon && (
-          <div className={`grid h-9 w-9 place-items-center rounded-xl ${TONES[tone]}`}>
+          <div className={`grid h-8 w-8 place-items-center rounded-lg ${TONES[tone]}`}>
             <Icon className="h-4 w-4" aria-hidden />
           </div>
         )}
       </div>
-      <div className="mt-3 font-display text-3xl font-extrabold text-[#1e1b4b]">{value ?? "—"}</div>
-      {hint && <div className="mt-1 text-xs text-slate-500">{hint}</div>}
+      <div className="mt-1.5 font-display text-2xl font-extrabold text-[#1e1b4b]">{value ?? "—"}</div>
+      {hint && <div className="mt-0.5 text-xs text-slate-500">{hint}</div>}
     </div>
   );
 }
@@ -83,7 +83,7 @@ export function StatusPill({ status, testid }) {
 
 export function Empty({ text = "Nothing here yet", testid }) {
   return (
-    <div data-testid={testid} className="flex flex-col items-center justify-center gap-2 py-12 text-sm text-slate-400">
+    <div data-testid={testid} className="flex flex-col items-center justify-center gap-2 py-8 text-sm text-slate-400">
       <Inbox className="h-6 w-6" aria-hidden />
       {text}
     </div>
@@ -101,10 +101,10 @@ export function Field({ label, children }) {
 
 export function Panel({ title, action, children, className = "", testid }) {
   return (
-    <section data-testid={testid} className={`surface p-5 ${className}`}>
+    <section data-testid={testid} className={`surface p-4 ${className}`}>
       {(title || action) && (
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h3 className="font-display text-base font-bold text-[#1e1b4b]">{title}</h3>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h3 className="font-display text-sm font-bold text-[#1e1b4b]">{title}</h3>
           {action}
         </div>
       )}
