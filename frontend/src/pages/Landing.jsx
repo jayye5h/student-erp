@@ -6,7 +6,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Brand";
 
-const HERO = "https://images.unsplash.com/photo-1719159381916-062fa9f435a6?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200";
+const HERO = "/img/hero-classroom.jpg";
+const HERO_2 = "/img/classroom-2.jpg";
+const HERO_PILLS = ["Admissions", "Student 360", "Attendance", "Timetable", "Exams & report cards", "Parent portal"];
 
 const MODULES = [
   { icon: Building2, title: "Institution setup", text: "Campuses, academic years, grades, sections, subjects and teacher mapping — the foundation every module reads from.", span: "lg:col-span-5" },
@@ -54,34 +56,40 @@ function Nav() {
 
 function Hero() {
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-[#f3f4ff] to-white">
-      <div className="absolute right-0 top-10 h-[420px] w-[420px] rounded-full bg-indigo-200/40 blur-3xl" />
-      <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-8 lg:grid-cols-12 lg:py-24">
+    <section className="relative isolate overflow-hidden bg-[#1e1b4b]" data-testid="hero-section">
+      <img src={HERO} alt="Students in uniform attentively listening in an Indian public school classroom" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#1e1b4b] via-[#1e1b4b]/90 to-[#1e1b4b]/35" />
+      <div className="mx-auto grid max-w-7xl gap-12 px-4 pb-20 pt-16 sm:px-8 lg:grid-cols-12 lg:pb-28 lg:pt-24">
         <div className="lg:col-span-7 fade-up">
-          <span className="eyebrow"><Sparkles className="h-3 w-3" /> Biglyp · Institution Management OS</span>
-          <h1 className="mt-6 text-4xl font-extrabold leading-[1.05] tracking-tight text-[#1e1b4b] sm:text-5xl lg:text-6xl">
-            Run your institution on <span className="grad-text italic">one intelligent</span> <span className="hl">platform</span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-100 backdrop-blur"><Sparkles className="h-3 w-3 text-[#fde047]" /> Built for Indian schools · CBSE · ICSE · State Boards</span>
+          <h1 className="mt-6 text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
+            Every classroom.<br />Every student.<br /><span className="relative inline-block text-[#fde047]">One school ERP.<span className="absolute -bottom-1 left-0 h-1.5 w-full rounded-full bg-[#fde047]/40" /></span>
           </h1>
-          <p className="mt-5 text-lg font-semibold text-indigo-600">For schools, colleges and coaching institutes.</p>
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
-            BiglypEnroll connects admissions, student records, attendance, exams and family communication around a single student identity — with every portal opening to the right dashboard for each role.
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-indigo-100 sm:text-lg">
+            From the first admission enquiry to the final report card, BiglypEnroll keeps one record per student, so admins, teachers and parents all work from the same live data.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/login"><Button data-testid="hero-get-started-btn" className="h-12 rounded-xl bg-indigo-600 px-6 text-base hover:-translate-y-0.5 hover:bg-indigo-700 transition-transform">Sign in to your portal <ArrowRight className="ml-2 h-4 w-4" /></Button></Link>
-            <a href="#modules"><Button data-testid="hero-explore-btn" variant="outline" className="h-12 rounded-xl border-indigo-200 px-6 text-base text-indigo-700">Explore modules</Button></a>
+            <Link to="/login"><Button data-testid="hero-get-started-btn" className="h-12 rounded-full bg-[#fde047] px-7 text-base font-bold text-[#1e1b4b] transition-transform hover:-translate-y-0.5 hover:bg-yellow-300">Sign in to your portal <ArrowRight className="ml-2 h-4 w-4" /></Button></Link>
+            <a href="#modules"><Button data-testid="hero-explore-btn" variant="outline" className="h-12 rounded-full border-white/40 bg-white/5 px-7 text-base text-white backdrop-blur hover:bg-white/15 hover:text-white">Explore modules</Button></a>
+          </div>
+          <div className="mt-10 flex flex-wrap gap-2" data-testid="hero-module-pills">
+            {HERO_PILLS.map((p, i) => (
+              <span key={p} className="fade-up rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur" style={{ animationDelay: `${200 + i * 60}ms` }}>{p}</span>
+            ))}
           </div>
         </div>
-        <div className="relative lg:col-span-5 fade-up" style={{ animationDelay: "120ms" }}>
-          <div className="overflow-hidden rounded-[2rem] shadow-[0_30px_60px_-20px_rgba(79,70,229,0.35)]">
-            <img src={HERO} alt="Students walking on campus" className="h-[420px] w-full object-cover" />
+        <div className="relative hidden lg:col-span-5 lg:block fade-up" style={{ animationDelay: "150ms" }}>
+          <div className="ml-auto mt-6 w-80 overflow-hidden rounded-3xl border-4 border-white/90 shadow-2xl rotate-2">
+            <img src={HERO_2} alt="Girl in school uniform standing with classmates in an Indian classroom" className="h-96 w-full object-cover" />
           </div>
-          <div className="absolute -left-6 top-10 rounded-2xl border border-indigo-100 bg-white px-4 py-3 shadow-lg">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">AI report remarks</div>
-            <div className="text-sm font-bold text-[#1e1b4b]">Drafted from real marks</div>
+          <div className="absolute left-0 top-16 w-56 rounded-2xl border border-white/20 bg-white/15 p-4 text-white shadow-xl backdrop-blur-xl">
+            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-indigo-100"><CalendarCheck className="h-3.5 w-3.5 text-[#fde047]" /> Today, Class 10-A</div>
+            <div className="mt-2 text-sm font-bold">Attendance marked in seconds</div>
+            <div className="mt-1 text-xs text-indigo-100">Parents of absent students alerted by SMS</div>
           </div>
-          <div className="absolute -bottom-5 right-6 rounded-2xl border border-indigo-100 bg-white px-4 py-3 shadow-lg">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Attendance alerts</div>
-            <div className="text-sm font-bold text-[#1e1b4b]">Below-threshold flagged early</div>
+          <div className="absolute -bottom-4 left-10 w-60 rounded-2xl bg-white p-4 shadow-xl">
+            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-violet-600"><Brain className="h-3.5 w-3.5" /> AI report remarks</div>
+            <div className="mt-1 text-sm font-bold text-[#1e1b4b]">Drafted from real marks and attendance</div>
           </div>
         </div>
       </div>

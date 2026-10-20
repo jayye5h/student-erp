@@ -11,8 +11,8 @@ import { Logo } from "@/components/Brand";
 export default function Login() {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("admin@greenfield.demo");
+  const [password, setPassword] = useState("Demo@1234");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 

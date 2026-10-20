@@ -248,6 +248,43 @@ async def seed_demo():
     await db.campuses.insert_one({"id": new_id(), "tenant_id": TID2, "name": "Kota Centre", "address": "Talwandi, Kota", "created_at": now_iso()})
 
 
+async def seed_timetable():
+    if not await db.tenants.find_one({"id": TID}) or await db.timetable_slots.find_one({"tenant_id": TID}):
+        return
+    from routes.timetable import DEFAULT
+    rnd = random.Random(7)
+    days = DEFAULT["days"]
+    periods = [x["id"] for x in DEFAULT["periods"] if x["type"] == "class"]
+    sections = await db.sections.find({"tenant_id": TID}, {"_id": 0}).to_list(100)
+    assigns = await db.assignments.find({"tenant_id": TID}, {"_id": 0}).to_list(500)
+    busy, docs, load = set(), [], {}
+    for sec in sections:
+        mine = [a for a in assigns if a["section_id"] == sec["id"]]
+        for d in days:
+            order = mine[:]
+            rnd.shuffle(order)
+            k = 0
+            for pid in periods:
+                placed = None
+                for _ in range(len(order)):
+                    a = order[k % len(order)]
+                    k += 1
+                    if (a["teacher_id"], d, pid) not in busy and load.get((a["teacher_id"], d), 0) < 5:
+                        placed = a
+                        break
+                doc = {"id": new_id(), "tenant_id": TID, "section_id": sec["id"], "day": d, "period_id": pid, "room": f"R-{sec['name']}{rnd.randint(1, 3)}",
+                       "updated_by": "Seed", "updated_at": now_iso()}
+                if placed:
+                    busy.add((placed["teacher_id"], d, pid))
+                    load[(placed["teacher_id"], d)] = load.get((placed["teacher_id"], d), 0) + 1
+                    doc.update({"subject_id": placed["subject_id"], "teacher_id": placed["teacher_id"], "label": None})
+                else:
+                    doc.update({"subject_id": None, "teacher_id": None, "label": rnd.choice(["Library", "Games", "Art & Craft", "Music"])})
+                docs.append(doc)
+    await db.timetable_slots.insert_many(docs)
+
+
 async def seed_all():
     await seed_demo()
     await seed_superadmin()
+    await seed_timetable()

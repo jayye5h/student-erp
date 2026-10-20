@@ -1,6 +1,9 @@
 import os
+import re
 import uuid
+import asyncio
 import logging
+import httpx
 from datetime import datetime, timezone, timedelta, date
 from pathlib import Path
 from dotenv import load_dotenv
@@ -16,6 +19,7 @@ client = AsyncIOMotorClient(os.environ["MONGO_URL"])
 db = client[os.environ["DB_NAME"]]
 logger = logging.getLogger("biglyp")
 JWT_ALG = "HS256"
+STATUS_PENDING = "Sending"
 
 
 def now():
@@ -68,15 +72,16 @@ OFFICE_ROLES = {"institution_admin", "principal", "admission_staff"}
 PERMS = {
     "institution_admin": {"config:manage", "users:manage", "admissions:manage", "students:manage", "students:read",
                           "attendance:mark", "attendance:read", "leave:approve", "exams:manage", "marks:enter",
-                          "reportcards:manage", "reportcards:view", "logs:read", "ai:query", "dashboard:admin"},
+                          "reportcards:manage", "reportcards:view", "logs:read", "ai:query", "dashboard:admin",
+                          "timetable:manage", "timetable:view"},
     "principal": {"admissions:manage", "students:manage", "students:read", "attendance:mark", "attendance:read",
                   "leave:approve", "exams:manage", "marks:enter", "reportcards:manage", "reportcards:view",
-                  "logs:read", "ai:query", "dashboard:admin"},
-    "admission_staff": {"admissions:manage", "students:read", "dashboard:admin"},
+                  "logs:read", "ai:query", "dashboard:admin", "timetable:manage", "timetable:view"},
+    "admission_staff": {"admissions:manage", "students:read", "dashboard:admin", "timetable:view"},
     "teacher": {"students:read", "attendance:mark", "attendance:read", "leave:approve", "marks:enter",
-                "reportcards:view", "reportcards:remark", "dashboard:teacher"},
-    "parent": {"students:read", "attendance:read", "leave:apply", "reportcards:view", "dashboard:parent"},
-    "student": {"students:read", "attendance:read", "reportcards:view", "dashboard:student"},
+                "reportcards:view", "reportcards:remark", "dashboard:teacher", "timetable:view"},
+    "parent": {"students:read", "attendance:read", "leave:apply", "reportcards:view", "dashboard:parent", "timetable:view"},
+    "student": {"students:read", "attendance:read", "reportcards:view", "dashboard:student", "timetable:view"},
 }
 PLATFORM_PERMS = {"super_admin": {"platform:manage"}}
 USER_PROJ = {"_id": 0, "password_hash": 0}
@@ -280,6 +285,32 @@ async def audit(p: Principal, action, entity, entity_id="", detail=""):
         "action": action, "entity": entity, "entity_id": entity_id, "detail": detail, "at": now_iso()})
 
 
+def sms_configured():
+    return bool(os.environ.get("TWILIO_ACCOUNT_SID") and os.environ.get("TWILIO_AUTH_TOKEN") and os.environ.get("TWILIO_FROM"))
+
+
+async def send_sms(doc):
+    """Send one logged SMS via Twilio REST and record the outcome on the notification."""
+    to = re.sub(r"[^\d+]", "", doc.get("to") or "")
+    if not to.startswith("+") or len(to) < 10:
+        await db.notifications.update_one({"id": doc["id"]}, {"$set": {"status": "Failed", "error": "Invalid phone number (needs +country code)"}})
+        return
+    sid, token, sender = os.environ["TWILIO_ACCOUNT_SID"], os.environ["TWILIO_AUTH_TOKEN"], os.environ["TWILIO_FROM"]
+    data = {"To": to, "Body": doc["message"]}
+    data["MessagingServiceSid" if sender.startswith("MG") else "From"] = sender
+    try:
+        async with httpx.AsyncClient(timeout=20) as c:
+            r = await c.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json", data=data, auth=(sid, token))
+        body = r.json()
+        if r.status_code in (200, 201):
+            upd = {"status": "Sent", "provider_id": body.get("sid"), "provider_status": body.get("status"), "sent_at": now_iso()}
+        else:
+            upd = {"status": "Failed", "error": str(body.get("message", r.text))[:300]}
+    except Exception as e:
+        upd = {"status": "Failed", "error": str(e)[:300]}
+    await db.notifications.update_one({"id": doc["id"]}, {"$set": upd})
+
+
 async def notify(tenant_id, event, message, student=None, channels=("sms", "in_app"), to=None):
     tenant = await db.tenants.find_one({"id": tenant_id}, {"_id": 0, "code": 1})
     code = (tenant or {}).get("code", "BIGLYP")
@@ -291,9 +322,13 @@ async def notify(tenant_id, event, message, student=None, channels=("sms", "in_a
             recipient = {"sms": student.get("parent_mobile"), "email": student.get("parent_email")}.get(ch) or student.get("parent_name")
         docs.append({"id": new_id(), "tenant_id": tenant_id, "channel": ch, "event": event, "to": recipient or "",
                      "student_id": (student or {}).get("id"), "student_name": (student or {}).get("name"),
-                     "message": msg, "status": "Logged (not sent)", "created_at": now_iso()})
+                     "message": msg, "status": STATUS_PENDING if ch == "sms" and sms_configured() else ("Delivered" if ch == "in_app" else "Logged (not sent)"),
+                     "created_at": now_iso()})
     if docs:
-        await db.notifications.insert_many(docs)
+        await db.notifications.insert_many([dict(d) for d in docs])
+        for d in docs:
+            if d["status"] == STATUS_PENDING:
+                asyncio.create_task(send_sms(d))
 
 
 CBSE_SCALE = [(91, "A1", 10), (81, "A2", 9), (71, "B1", 8), (61, "B2", 7), (51, "C1", 6), (41, "C2", 5), (33, "D", 4), (0, "E", 0)]

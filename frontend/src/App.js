@@ -20,6 +20,7 @@ import ReportCards from "@/pages/ReportCards";
 import ReportCardPage from "@/pages/ReportCardPage";
 import Users from "@/pages/Users";
 import Logs from "@/pages/Logs";
+import Timetable from "@/pages/Timetable";
 import { Loader } from "@/components/common";
 
 function Protected({ children }) {
@@ -51,6 +52,7 @@ function AppRouter() {
         <Route path="report-cards/:id" element={<ReportCardPage />} />
         <Route path="users" element={<Users />} />
         <Route path="logs" element={<Logs />} />
+        <Route path="timetable" element={<Timetable />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

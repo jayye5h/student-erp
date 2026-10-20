@@ -89,7 +89,7 @@ async def family_dash(p: Principal = Depends(current_principal)):
         recent = await r.find("attendance", {"student_id": s["id"]}, sort=[("date", -1)], limit=14, proj={"date": 1, "status": 1})
         exams = await r.find("exams", {"grade_id": s["current"]["grade_id"], "academic_year_id": ay}, sort=[("start_date", 1)])
         cards = await r.find("report_cards", {"student_id": s["id"], "status": "Published"}, proj={"id": 1, "academic_year": 1, "overall": 1, "rank": 1})
-        out.append({"id": s["id"], "name": s["name"], "admission_no": s["admission_no"], "class": f"{grades.get(s['current']['grade_id'], '')}-{sections.get(s['current']['section_id'], '')}",
+        out.append({"id": s["id"], "name": s["name"], "admission_no": s["admission_no"], "section_id": s["current"]["section_id"], "class": f"{grades.get(s['current']['grade_id'], '')}-{sections.get(s['current']['section_id'], '')}",
                     "roll_no": s["current"]["roll_no"], "today": today["status"] if today else None, "recent": recent[::-1],
                     "attendance": await attendance_stats(r, s["id"], ay), "exams": exams, "report_cards": cards,
                     "leaves": await r.find("leaves", {"student_id": s["id"]}, sort=[("created_at", -1)], limit=10),

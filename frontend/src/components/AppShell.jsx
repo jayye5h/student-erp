@@ -2,7 +2,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import {
   LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText,
-  Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2,
+  Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange,
 } from "lucide-react";
 import { useAuth, OFFICE } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
@@ -19,6 +19,7 @@ function buildNav(user) {
   const items = [];
   if (user.platform_role) items.push({ to: "/app/platform", label: "Biglyp Ops", icon: Globe2, id: "platform" });
   if (r.size) items.push({ to: "/app", label: "Dashboard", icon: LayoutDashboard, id: "dashboard", end: true });
+  if (r.size) items.push({ to: "/app/timetable", label: "Timetable", icon: CalendarRange, id: "timetable" });
   if (has(...OFFICE)) items.push({ to: "/app/admissions", label: "Admissions", icon: UserPlus, id: "admissions" });
   if (has(...OFFICE, "teacher")) items.push({ to: "/app/students", label: "Students", icon: Users, id: "students" });
   if (has("institution_admin", "principal", "teacher")) {
