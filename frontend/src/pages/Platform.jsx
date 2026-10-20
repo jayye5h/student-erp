@@ -8,6 +8,34 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AdmissionFormBuilder } from "@/components/AdmissionForm";
+
+const TYPES = ["School", "College", "University", "Coaching Institute", "Vocational Institute"];
+
+function TenantConfig({ t, reload }) {
+  const setType = async (type) => {
+    try {
+      await api.patch(`/platform/tenants/${t.id}/type`, { type });
+      toast.success(`Institution type set to ${type}`);
+      reload();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+  return (
+    <Dialog>
+      <DialogTrigger asChild><Button size="sm" variant="outline" data-testid={`tenant-configure-${t.id}`}>Configure</Button></DialogTrigger>
+      <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
+        <DialogHeader><DialogTitle>Configure {t.name}</DialogTitle></DialogHeader>
+        <Field label="Institution type (coaching institutes get courses & batches)">
+          <Select value={t.type} onValueChange={setType}><SelectTrigger data-testid={`tenant-type-edit-${t.id}`} className="w-64"><SelectValue /></SelectTrigger>
+            <SelectContent>{TYPES.map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select>
+        </Field>
+        <AdmissionFormBuilder tenantId={t.id} />
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 const EMPTY = { name: "", type: "School", board: "CBSE", city: "", code: "", spoc_name: "", spoc_email: "", spoc_mobile: "", admin_name: "", admin_email: "", admin_password: "" };
 
@@ -36,7 +64,7 @@ function NewTenant({ onDone }) {
           <Field label="Short code (SMS sender ID)"><Input data-testid="tenant-code-input" value={f.code} onChange={set("code")} placeholder="e.g. GISPUN" /></Field>
           <Field label="Type">
             <Select value={f.type} onValueChange={set("type")}><SelectTrigger data-testid="tenant-type-select"><SelectValue /></SelectTrigger>
-              <SelectContent>{["School", "College", "University", "Coaching Institute", "Vocational Institute"].map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select>
+              <SelectContent>{TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select>
           </Field>
           <Field label="Board / affiliation">
             <Select value={f.board} onValueChange={set("board")}><SelectTrigger data-testid="tenant-board-select"><SelectValue /></SelectTrigger>
@@ -88,6 +116,7 @@ function TenantCard({ t, reload }) {
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-indigo-50 pt-4">
         <span className="mr-auto text-xs text-slate-500">{t.students} students · {t.users} users</span>
+        <TenantConfig t={t} reload={reload} />
         {t.kyc_status !== "Verified" && <Button size="sm" variant="outline" data-testid={`tenant-verify-${t.id}`} onClick={() => act("Verified")}>Verify KYC</Button>}
         {t.status !== "Live" && <Button size="sm" data-testid={`tenant-golive-${t.id}`} onClick={() => act("Live")} className="bg-emerald-600 hover:bg-emerald-700">Mark live</Button>}
       </div>

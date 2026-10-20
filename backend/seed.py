@@ -321,8 +321,49 @@ async def seed_engagement():
                                             "audio_url": "", "video_url": "", "audience": "all", "target_ids": [], "author": "Dr. Sunita Kulkarni", "published_at": now_iso(), "created_at": now_iso()})
 
 
+async def seed_coaching():
+    from datetime import date as _d
+    if not await db.tenants.find_one({"id": TID2}) or await db.courses.find_one({"tenant_id": TID2}):
+        return
+    T2 = lambda doc: {"id": new_id(), "tenant_id": TID2, "created_at": now_iso(), **doc}
+    teachers = []
+    for email, name in [("teacher@apex.demo", "Rohit Sharma"), ("meera.iyer@apex.demo", "Meera Iyer")]:
+        u = await db.users.find_one({"email": email}, {"_id": 0}) or _user(email, name, ["teacher"], TID2)
+        if not await db.users.find_one({"email": email}):
+            await db.users.insert_one(dict(u))
+        teachers.append(u["user_id"])
+    parent = await db.users.find_one({"email": "parent@apex.demo"}, {"_id": 0}) or _user("parent@apex.demo", "Sunita Verma", ["parent"], TID2)
+    if not await db.users.find_one({"email": "parent@apex.demo"}):
+        await db.users.insert_one(dict(parent))
+    jee = T2({"name": "JEE Main + Advanced (2 years)", "duration_months": 24, "subjects": ["Physics", "Chemistry", "Mathematics"], "description": "Classroom programme for Class 11-12 students"})
+    neet = T2({"name": "NEET Foundation", "duration_months": 12, "subjects": ["Physics", "Chemistry", "Biology"], "description": "One-year medical entrance preparation"})
+    await db.courses.insert_many([dict(jee), dict(neet)])
+    b1 = T2({"course_id": jee["id"], "name": "JEE Morning A1", "days": ["Mon", "Wed", "Fri"], "start_time": "07:00", "end_time": "09:00", "teacher_id": teachers[0], "capacity": 30, "start_date": "2026-04-06"})
+    b2 = T2({"course_id": neet["id"], "name": "NEET Evening N1", "days": ["Tue", "Thu", "Sat"], "start_time": "17:00", "end_time": "19:00", "teacher_id": teachers[1], "capacity": 25, "start_date": "2026-04-07"})
+    await db.batches.insert_many([dict(b1), dict(b2)])
+    names = ["Aditya Verma", "Riya Kapoor", "Karan Singh", "Sneha Gupta", "Arjun Patel", "Tanvi Shah", "Rahul Meena", "Pooja Saini"]
+    rnd = random.Random(5)
+    studs = []
+    for i, n in enumerate(names):
+        s = T2({"admission_no": f"APEXKT/2026/{i + 1:04d}", "name": n, "dob": f"2009-0{i % 9 + 1}-1{i}", "parent_name": "Sunita Verma" if i == 0 else f"Parent of {n.split()[0]}",
+                "parent_mobile": f"+91 98290 1{i:04d}", "parent_email": "parent@apex.demo" if i == 0 else "", "parent_user_ids": [parent["user_id"]] if i == 0 else [],
+                "status": "Active", "admission_date": "2026-04-01", "batch_ids": [b1["id"] if i < 5 else b2["id"]], "current": {}, "enrolments": []})
+        studs.append(s)
+    await db.students.insert_many([dict(s) for s in studs])
+    await db.counters.update_one({"_id": f"{TID2}:admission_no"}, {"$set": {"n": len(studs)}}, upsert=True)
+    day_codes = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    for b in (b1, b2):
+        roster = [s["id"] for s in studs if b["id"] in s["batch_ids"]]
+        for k in range(1, 22):
+            d = _d.today() - timedelta(days=k)
+            if day_codes[d.weekday()] in b["days"]:
+                await db.batch_attendance.insert_one(T2({"batch_id": b["id"], "date": d.isoformat(), "marked_by": "Seed",
+                                                         "records": {sid: rnd.choices(["P", "A", "L"], [85, 10, 5])[0] for sid in roster}}))
+
+
 async def seed_all():
     await seed_demo()
     await seed_superadmin()
     await seed_timetable()
     await seed_engagement()
+    await seed_coaching()

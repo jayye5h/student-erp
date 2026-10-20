@@ -1,29 +1,33 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Plus, Search, Sparkles, Clock } from "lucide-react";
+import { Plus, Search, Sparkles, Clock, Link2 } from "lucide-react";
 import { useApi, api, errMsg, useConfig } from "@/lib/api";
 import { PageHeader, Loader, Field, Panel } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CustomFieldInputs, missingRequired } from "@/components/AdmissionForm";
 
 const SLA_DAYS = 5;
 const EMPTY = { student_name: "", dob: "", gender: "", parent_name: "", parent_mobile: "", parent_email: "", grade_id: "", source: "Walk-in", school: "", board: "", last_class: "" };
 
 function NewLead({ sources, onDone }) {
   const { cfg } = useConfig();
+  const { data: form } = useApi("/admissions/form");
+  const [custom, setCustom] = useState({});
   const [open, setOpen] = useState(false);
   const [f, setF] = useState(EMPTY);
   const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e });
   const submit = async () => {
     try {
       const { school, board, last_class, ...rest } = f;
-      await api.post("/admissions/leads", { ...rest, previous_school: school ? { school, board, last_class } : {} });
+      await api.post("/admissions/leads", { ...rest, custom, previous_school: school ? { school, board, last_class } : {} });
       toast.success("Enquiry created — acknowledgement logged");
       setOpen(false);
       setF(EMPTY);
+      setCustom({});
       onDone();
     } catch (e) {
       toast.error(errMsg(e));
@@ -54,8 +58,9 @@ function NewLead({ sources, onDone }) {
           </Field>
           <Field label="Previous school (optional)"><Input data-testid="lead-prev-school-input" value={f.school} onChange={set("school")} /></Field>
           <Field label="Previous board / last class"><div className="flex gap-2"><Input value={f.board} onChange={set("board")} placeholder="Board" /><Input value={f.last_class} onChange={set("last_class")} placeholder="Class" /></div></Field>
+          <CustomFieldInputs fields={form?.fields} value={custom} onChange={setCustom} />
         </div>
-        <Button data-testid="lead-submit-btn" onClick={submit} disabled={!f.student_name || !f.dob || !f.parent_name || !f.parent_mobile || !f.grade_id} className="mt-2 bg-indigo-600">Create enquiry</Button>
+        <Button data-testid="lead-submit-btn" onClick={submit} disabled={!f.student_name || !f.dob || !f.parent_name || !f.parent_mobile || !f.grade_id || missingRequired(form?.fields, custom)} className="mt-2 bg-indigo-600">Create enquiry</Button>
       </DialogContent>
     </Dialog>
   );
@@ -104,13 +109,17 @@ export default function Admissions() {
   const [q, setQ] = useState("");
   const { data: meta } = useApi("/admissions/meta");
   const { data, mutate } = useApi(`/admissions/leads${q ? `?q=${encodeURIComponent(q)}` : ""}`);
-  const { gradeName } = useConfig();
+  const { gradeName, cfg } = useConfig();
   if (!meta || !data) return <Loader />;
+  const copyLink = () => {
+    navigator.clipboard?.writeText(`${window.location.origin}/apply/${cfg?.tenant?.code}`);
+    toast.success("Online admission form link copied");
+  };
   const cols = [...meta.stages, ...meta.side_stages];
   return (
     <div>
       <PageHeader eyebrow="Admissions" title="Enquiry-to-enrolment pipeline" subtitle={`Cards turn red after ${SLA_DAYS} days in a stage. Open any card for the full applicant view.`}
-        actions={<><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><Input data-testid="lead-search-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, mobile, ref" className="h-10 w-64 rounded-xl pl-9" /></div><NewLead sources={meta.sources} onDone={mutate} /></>} />
+        actions={<><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><Input data-testid="lead-search-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, mobile, ref" className="h-10 w-64 rounded-xl pl-9" /></div><Button variant="outline" data-testid="copy-form-link-btn" onClick={copyLink} disabled={!cfg} className="rounded-xl"><Link2 className="mr-2 h-4 w-4" /> Form link</Button><NewLead sources={meta.sources} onDone={mutate} /></>} />
       <div className="flex gap-4 overflow-x-auto pb-4" data-testid="kanban-board">
         {cols.map((c) => {
           const items = data.filter((l) => l.stage === c);

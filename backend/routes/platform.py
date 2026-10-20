@@ -2,9 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Optional
 from core import db, require, Principal, new_id, now_iso, hash_password
+from routes.admissions import FormIn, CORE, form_fields, save_admission_form
 
 router = APIRouter(prefix="/platform", tags=["platform"])
 P = require("platform:manage")
+TYPES = ["School", "College", "University", "Coaching Institute", "Vocational Institute"]
 
 
 class TenantIn(BaseModel):
@@ -20,6 +22,17 @@ class TenantIn(BaseModel):
     admin_email: str
     admin_password: Optional[str] = None
     subscription: list = ["Admissions", "SIS", "Attendance", "Exams"]
+
+
+class TypeIn(BaseModel):
+    type: str
+
+
+async def _tenant(tid):
+    t = await db.tenants.find_one({"id": tid}, {"_id": 0})
+    if not t:
+        raise HTTPException(404, "Not found")
+    return t
 
 
 class StatusIn(BaseModel):
@@ -67,6 +80,8 @@ async def create_tenant(body: TenantIn, p: Principal = Depends(P)):
     email = body.admin_email.strip().lower()
     if await db.users.find_one({"email": email}):
         raise HTTPException(409, "A user with this admin email already exists")
+    if body.type not in TYPES:
+        raise HTTPException(400, "Unknown institution type")
     if await db.tenants.find_one({"code": body.code.upper()}):
         raise HTTPException(409, "Institution code already in use")
     tid = new_id("t_")
@@ -82,6 +97,29 @@ async def create_tenant(body: TenantIn, p: Principal = Depends(P)):
                                     "action": "tenant.create", "entity": "tenant", "entity_id": tid, "detail": body.name, "at": now_iso()})
     t.pop("_id", None)
     return t
+
+
+@router.patch("/tenants/{tid}/type")
+async def set_type(tid: str, body: TypeIn, p: Principal = Depends(P)):
+    t = await _tenant(tid)
+    if body.type not in TYPES:
+        raise HTTPException(400, "Unknown institution type")
+    await db.tenants.update_one({"id": tid}, {"$set": {"type": body.type}})
+    await db.audit_logs.insert_one({"id": new_id(), "tenant_id": tid, "user_id": p.user_id, "user_name": p.name,
+                                    "action": "tenant.type", "entity": "tenant", "entity_id": tid, "detail": f"{t.get('type')} -> {body.type}", "at": now_iso()})
+    return {"ok": True}
+
+
+@router.get("/tenants/{tid}/admission-form")
+async def get_tenant_form(tid: str, p: Principal = Depends(P)):
+    await _tenant(tid)
+    return {"core": CORE, "fields": await form_fields(tid)}
+
+
+@router.put("/tenants/{tid}/admission-form")
+async def put_tenant_form(tid: str, body: FormIn, p: Principal = Depends(P)):
+    await _tenant(tid)
+    return await save_admission_form(tid, body, p)
 
 
 @router.patch("/tenants/{tid}/status")

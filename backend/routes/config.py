@@ -10,7 +10,7 @@ KINDS = {
     "subjects": ["name", "code", "type", "grade_ids"],
     "assignments": ["section_id", "subject_id", "teacher_id"],
 }
-TENANT_FIELDS = ["name", "legal_name", "registration_no", "type", "board", "city", "address", "phone", "email",
+TENANT_FIELDS = ["name", "legal_name", "registration_no", "board", "city", "address", "phone", "email",
                  "website", "motto", "code", "admission_no_format"]
 
 

@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AdmissionFormBuilder } from "@/components/AdmissionForm";
 
 function FieldInput({ f, value, onChange, cfg, kind }) {
   const tid = `cfg-${kind}-${f.key}-input`;
@@ -150,7 +151,7 @@ export default function Setup() {
       <PageHeader eyebrow="Configuration" title="Institution setup" subtitle="The foundation layer — every module reads from these settings." />
       <Tabs defaultValue="profile">
         <TabsList className="mb-6 flex h-auto flex-wrap justify-start bg-white p-1">
-          {[["profile", "Profile"], ["campuses", "Campuses"], ["years", "Academic years"], ["grades", "Grades & sections"], ["subjects", "Subjects"], ["mapping", "Teacher mapping"]].map(([v, l]) => (
+          {[["profile", "Profile"], ["campuses", "Campuses"], ["years", "Academic years"], ["grades", "Grades & sections"], ["subjects", "Subjects"], ["mapping", "Teacher mapping"], ["admission-form", "Admission form"]].map(([v, l]) => (
             <TabsTrigger key={v} value={v} data-testid={`setup-tab-${v}`} className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white">{l}</TabsTrigger>
           ))}
         </TabsList>
@@ -173,6 +174,7 @@ export default function Setup() {
             render={(x) => <><b>{x.name}</b> <span className="text-slate-500">· {x.code} · {x.type} · {(x.grade_ids || []).map(c.gradeName).join(", ")}</span></>} />
         </TabsContent>
         <TabsContent value="mapping"><Mapping {...props} sectionLabel={c.sectionLabel} sortedSections={c.sortedSections} /></TabsContent>
+        <TabsContent value="admission-form"><AdmissionFormBuilder /></TabsContent>
       </Tabs>
     </div>
   );

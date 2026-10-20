@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CustomAnswers } from "@/components/AdmissionForm";
 
 const DOC_STATUS = ["Pending", "Submitted", "Verified", "Rejected"];
 
@@ -197,6 +198,7 @@ export default function ApplicantDetail() {
               <div className="sm:col-span-2"><div className="text-xs text-slate-500">Linked siblings in school</div>{lead.siblings.length ? lead.siblings.map((s) => <Link key={s.id} className="mr-3 text-indigo-600" to={`/app/students/${s.id}`}>{s.name} ({s.admission_no})</Link>) : "None"}</div>
             </div>
           </Panel>
+          <CustomAnswers answers={lead.custom} />
           <div className="grid gap-6 md:grid-cols-2"><Documents lead={lead} reload={mutate} /><Timeline lead={lead} /></div>
           <Panel title="Communication history" testid="applicant-comms">
             {lead.communications.length === 0 ? <Empty /> : lead.communications.map((c) => (

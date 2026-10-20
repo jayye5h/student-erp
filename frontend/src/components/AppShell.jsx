@@ -2,7 +2,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import {
   LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText,
-  Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone,
+  Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers,
 } from "lucide-react";
 import { useAuth, OFFICE } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
@@ -17,15 +17,19 @@ function buildNav(user) {
   const r = new Set(user.roles || []);
   const has = (...x) => x.some((y) => r.has(y));
   const items = [];
+  const coach = user.tenant?.type === "Coaching Institute";
   if (user.platform_role) items.push({ to: "/app/platform", label: "Biglyp Ops", icon: Globe2, id: "platform" });
-  if (r.size) items.push({ to: "/app", label: "Dashboard", icon: LayoutDashboard, id: "dashboard", end: true });
-  if (r.size) items.push({ to: "/app/timetable", label: "Timetable", icon: CalendarRange, id: "timetable" });
-  if (r.size) items.push({ to: "/app/online-classes", label: "Online Classes", icon: Video, id: "online-classes" });
+  if (r.size && (!coach || has(...OFFICE))) items.push({ to: "/app", label: "Dashboard", icon: LayoutDashboard, id: "dashboard", end: true });
+  if (coach && r.size) items.push({ to: "/app/coaching", label: "Courses & Batches", icon: Layers, id: "coaching" });
+  if (r.size && !coach) items.push({ to: "/app/timetable", label: "Timetable", icon: CalendarRange, id: "timetable" });
+  if (r.size && !coach) items.push({ to: "/app/online-classes", label: "Online Classes", icon: Video, id: "online-classes" });
   if (r.size) items.push({ to: "/app/achievements", label: "Achievements", icon: Trophy, id: "achievements" });
   if (r.size) items.push({ to: "/app/principal-desk", label: "Principal's Desk", icon: Megaphone, id: "principal-desk" });
   if (has(...OFFICE)) items.push({ to: "/app/admissions", label: "Admissions", icon: UserPlus, id: "admissions" });
   if (has(...OFFICE, "teacher", "health_officer")) items.push({ to: "/app/students", label: "Students", icon: Users, id: "students" });
-  if (has("institution_admin", "principal", "teacher")) {
+  if (coach) {
+    // section-based modules do not apply to coaching institutes
+  } else if (has("institution_admin", "principal", "teacher")) {
     items.push({ to: "/app/attendance", label: "Attendance", icon: CalendarCheck, id: "attendance" });
     items.push({ to: "/app/leaves", label: "Leave Requests", icon: CalendarOff, id: "leaves" });
     items.push({ to: "/app/exams", label: "Exams & Marks", icon: ClipboardList, id: "exams" });

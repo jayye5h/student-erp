@@ -1,12 +1,13 @@
 import re
-from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException
+from datetime import datetime, date, timedelta
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from typing import Optional
-from core import require, Principal, Repo, audit, notify, clean, new_id, now_iso, today_str, next_seq, now, db
+from core import require, current_principal, Principal, Repo, audit, notify, clean, new_id, now_iso, today_str, next_seq, now, db
 import ai
 
 router = APIRouter(prefix="/admissions", tags=["admissions"])
+public = APIRouter(prefix="/public", tags=["public"])
 A = require("admissions:manage")
 STAGES = ["Enquiry", "Application", "Documents", "Verification", "Test/Interview", "Offer", "Accepted", "Enrolled"]
 SIDE = ["Waitlisted", "Rejected", "Withdrawn"]
@@ -16,6 +17,12 @@ FIELDS = ["student_name", "dob", "gender", "parent_name", "parent_mobile", "pare
           "address", "previous_school", "sibling_info", "medical", "test_score", "interview_score", "transport_required",
           "hostel_required", "documents", "assigned_to"]
 DEFAULT_DOCS = ["Birth Certificate", "Aadhaar (optional)", "Previous Report Card", "Transfer Certificate", "Photograph", "Address Proof"]
+FIELD_TYPES = ["text", "number", "date", "dropdown", "yesno"]
+CORE = [{"key": "student_name", "label": "Student name"}, {"key": "dob", "label": "Date of birth"},
+        {"key": "grade_id", "label": "Class applied for"}, {"key": "parent_name", "label": "Parent / guardian name"},
+        {"key": "parent_mobile", "label": "Parent mobile"}]
+RESERVED = {c["key"] for c in CORE} | set(FIELDS) | {"source", "custom"}
+MOBILE = re.compile(r"^\+?[\d\s-]{10,16}$")
 
 
 class LeadIn(BaseModel):
@@ -30,6 +37,69 @@ class LeadIn(BaseModel):
     source: str = "Walk-in"
     previous_school: dict = {}
     medical: str = ""
+    custom: dict = {}
+
+
+class FormFieldIn(BaseModel):
+    key: str = ""
+    label: str
+    type: str
+    options: list[str] = []
+    required: bool = False
+    hidden: bool = False
+
+
+class FormIn(BaseModel):
+    fields: list[FormFieldIn]
+
+
+async def form_fields(tid):
+    t = await db.tenants.find_one({"id": tid}, {"_id": 0, "admission_form": 1})
+    return (t or {}).get("admission_form") or []
+
+
+def check_custom(fields, data):
+    out = {}
+    for f in fields:
+        if f.get("hidden"):
+            continue
+        v = data.get(f["key"])
+        if v in (None, ""):
+            if f.get("required"):
+                raise HTTPException(400, f"{f['label']} is required")
+            continue
+        try:
+            if f["type"] == "number":
+                v = float(v)
+            elif f["type"] == "date":
+                v = date.fromisoformat(str(v)).isoformat()
+            elif f["type"] == "yesno":
+                v = v if isinstance(v, bool) else str(v).lower() in ("yes", "true")
+            elif f["type"] == "dropdown":
+                if v not in f["options"]:
+                    raise ValueError
+            else:
+                v = str(v)[:500]
+        except (ValueError, TypeError):
+            raise HTTPException(400, f"Invalid value for {f['label']}")
+        out[f["key"]] = v
+    return out
+
+
+async def link_parent(p, email, name):
+    if not email:
+        return []
+    pe = email.strip().lower()
+    pu = await db.users.find_one({"email": pe}, {"_id": 0})
+    if pu and pu.get("tenant_id") not in (None, p.tenant_id):
+        return []
+    if pu:
+        await db.users.update_one({"user_id": pu["user_id"]}, {"$addToSet": {"roles": "parent"}})
+        return [pu["user_id"]]
+    uid = new_id("user_")
+    await db.users.insert_one({"user_id": uid, "email": pe, "name": name, "tenant_id": p.tenant_id,
+                               "roles": ["parent"], "active": True, "created_at": now_iso()})
+    return [uid]
 
 
 class StageIn(BaseModel):
@@ -57,6 +127,42 @@ async def meta(p: Principal = Depends(A)):
     return {"stages": STAGES, "side_stages": SIDE, "sources": SOURCES}
 
 
+@router.get("/form")
+async def get_form(p: Principal = Depends(current_principal)):
+    return {"core": CORE, "fields": await form_fields(p.tenant_id)}
+
+
+@router.put("/form")
+async def save_form(body: FormIn, p: Principal = Depends(require("config:manage"))):
+    return await save_admission_form(p.tenant_id, body, p)
+
+
+async def save_admission_form(tid, body: FormIn, p):
+    if len(body.fields) > 40:
+        raise HTTPException(400, "A form can have at most 40 extra fields")
+    out, keys = [], set()
+    for f in body.fields:
+        label = f.label.strip()
+        if not label:
+            raise HTTPException(400, "Every field needs a label")
+        if f.type not in FIELD_TYPES:
+            raise HTTPException(400, f"Unknown field type for '{label}'")
+        opts = list(dict.fromkeys(o.strip()[:60] for o in f.options if o.strip()))
+        if f.type == "dropdown" and len(opts) < 2:
+            raise HTTPException(400, f"Dropdown '{label}' needs at least 2 options")
+        base = re.sub(r"[^a-z0-9]+", "_", (f.key or label).lower()).strip("_")[:40] or "field"
+        key, i = base, 2
+        while key in keys or key in RESERVED:
+            key, i = f"{base}_{i}", i + 1
+        keys.add(key)
+        out.append({"key": key, "label": label[:80], "type": f.type, "options": opts if f.type == "dropdown" else [],
+                    "required": f.required, "hidden": f.hidden})
+    await db.tenants.update_one({"id": tid}, {"$set": {"admission_form": out}})
+    await db.audit_logs.insert_one({"id": new_id(), "tenant_id": tid, "user_id": p.user_id, "user_name": p.name, "action": "admission.form.update",
+                                    "entity": "tenant", "entity_id": tid, "detail": f"{len(out)} extra fields", "at": now_iso()})
+    return {"core": CORE, "fields": out}
+
+
 @router.get("/leads")
 async def list_leads(stage: Optional[str] = None, q: Optional[str] = None, p: Principal = Depends(A)):
     f = {}
@@ -70,7 +176,21 @@ async def list_leads(stage: Optional[str] = None, q: Optional[str] = None, p: Pr
 
 @router.post("/leads")
 async def create_lead(body: LeadIn, p: Principal = Depends(A)):
-    r = Repo(p)
+    return await _new_lead(Repo(p), p, body)
+
+
+async def _new_lead(r, p, body: LeadIn, source=None):
+    if not body.student_name.strip() or not body.parent_name.strip():
+        raise HTTPException(400, "Student and parent names are required")
+    if not MOBILE.match(body.parent_mobile.strip()):
+        raise HTTPException(400, "Enter a valid parent mobile number")
+    try:
+        date.fromisoformat(body.dob)
+    except ValueError:
+        raise HTTPException(400, "Enter a valid date of birth")
+    if not await r.find_one("grades", {"id": body.grade_id}):
+        raise HTTPException(400, "Choose a valid class")
+    custom = check_custom(await form_fields(r.t), body.custom)
     dup = await r.find_one("leads", {"student_name": {"$regex": f"^{re.escape(body.student_name.strip())}$", "$options": "i"},
                                      "dob": body.dob, "parent_mobile": body.parent_mobile.strip()})
     if dup:
@@ -79,6 +199,9 @@ async def create_lead(body: LeadIn, p: Principal = Depends(A)):
         raise HTTPException(400, "Unknown lead source")
     n = await next_seq(r, "lead_ref", "leads")
     doc = body.model_dump()
+    doc["custom"] = custom
+    if source:
+        doc["source"] = source
     doc.update({"ref": f"APP-{today_str()[:4]}-{n:04d}", "stage": "Enquiry",
                 "stage_history": [{"stage": "Enquiry", "at": now_iso(), "by": p.name, "note": "Lead created"}],
                 "documents": [{"name": d, "status": "Pending"} for d in DEFAULT_DOCS], "remarks": [],
@@ -90,6 +213,35 @@ async def create_lead(body: LeadIn, p: Principal = Depends(A)):
                  channels=("sms", "email"))
     await audit(p, "admission.create", "lead", lead["id"], lead["ref"])
     return lead
+
+
+async def _tenant_by_code(code):
+    t = await db.tenants.find_one({"code": code.strip().upper()}, {"_id": 0})
+    if not t:
+        raise HTTPException(404, "Institution not found")
+    return t
+
+
+@public.get("/admission-form/{code}")
+async def public_form(code: str):
+    t = await _tenant_by_code(code)
+    grades = await db.grades.find({"tenant_id": t["id"]}, {"_id": 0, "id": 1, "name": 1}).sort("order", 1).to_list(100)
+    return {"institution": {"name": t["name"], "city": t.get("city", ""), "type": t.get("type", "")}, "grades": grades,
+            "core": CORE, "fields": [f for f in await form_fields(t["id"]) if not f.get("hidden")]}
+
+
+@public.post("/apply/{code}")
+async def public_apply(code: str, body: LeadIn, request: Request):
+    t = await _tenant_by_code(code)
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
+    since = (now() - timedelta(hours=1)).isoformat()
+    if await db.public_submissions.count_documents({"ip": ip, "at": {"$gte": since}}) >= 5:
+        raise HTTPException(429, "Too many applications from this device. Please try again in an hour.")
+    p = Principal({"user_id": "public", "email": "", "name": "Online form", "tenant_id": t["id"], "roles": []})
+    body.previous_school = {k: str(v)[:100] for k, v in (body.previous_school or {}).items() if k in ("school", "board", "last_class")}
+    lead = await _new_lead(Repo(p), p, body, source="Website")
+    await db.public_submissions.insert_one({"ip": ip, "at": now_iso(), "tenant_id": t["id"]})
+    return {"ref": lead["ref"], "institution": t["name"]}
 
 
 @router.get("/leads/{lid}")
@@ -229,20 +381,7 @@ async def enrol(lid: str, body: EnrolIn, p: Principal = Depends(A)):
     n = await next_seq(r, "admission_no", "students")
     tenant = await db.tenants.find_one({"id": p.tenant_id}, {"_id": 0})
     adm = f"{tenant.get('code', 'ADM')}/{year}/{n:04d}"
-    parent_ids = []
-    if lead.get("parent_email"):
-        pe = lead["parent_email"].lower()
-        pu = await db.users.find_one({"email": pe}, {"_id": 0})
-        if pu and pu.get("tenant_id") not in (None, p.tenant_id):
-            pu = None
-        if pu:
-            await db.users.update_one({"user_id": pu["user_id"]}, {"$addToSet": {"roles": "parent"}})
-            parent_ids.append(pu["user_id"])
-        else:
-            uid = new_id("user_")
-            await db.users.insert_one({"user_id": uid, "email": pe, "name": lead["parent_name"], "tenant_id": p.tenant_id,
-                                       "roles": ["parent"], "active": True, "created_at": now_iso()})
-            parent_ids.append(uid)
+    parent_ids = await link_parent(p, lead.get("parent_email"), lead["parent_name"])
     enrolment = {"academic_year_id": ay["id"], "academic_year": ay["name"], "grade_id": lead["grade_id"],
                  "section_id": chosen["id"], "roll_no": roll, "status": "Active"}
     prev = lead.get("previous_school") or {}

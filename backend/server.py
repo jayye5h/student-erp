@@ -8,7 +8,7 @@ import logging
 from fastapi import FastAPI, APIRouter
 from starlette.middleware.cors import CORSMiddleware
 from core import db, client
-from routes import auth, platform, config, admissions, students, attendance, exams, dashboard, timetable, engagement
+from routes import auth, platform, config, admissions, students, attendance, exams, dashboard, timetable, engagement, coaching
 from seed import seed_all
 
 app = FastAPI(title="BiglypEnroll ERP")
@@ -20,8 +20,9 @@ async def root():
     return {"service": "BiglypEnroll ERP", "status": "ok"}
 
 
-for m in (auth, platform, config, admissions, students, attendance, exams, dashboard, timetable, engagement):
+for m in (auth, platform, config, admissions, students, attendance, exams, dashboard, timetable, engagement, coaching):
     api.include_router(m.router)
+api.include_router(admissions.public)
 api.include_router(timetable.msg_router)
 app.include_router(api)
 
