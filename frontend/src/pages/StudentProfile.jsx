@@ -3,6 +3,41 @@ import { useParams, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowLeft, CheckCircle2, Circle, Printer, Plus, ShieldCheck, History } from "lucide-react";
 import { useApi, api, errMsg } from "@/lib/api";
+import { HealthPanel, ActivitiesPanel } from "@/components/StudentExtras";
+import { useNavigate } from "react-router-dom";
+
+function PeriodSummary({ sid }) {
+  const { data } = useApi(`/timetable/period-attendance/student/${sid}`);
+  return (
+    <Panel title="Period-wise attendance by subject" testid="period-summary">
+      {!data ? <Loader /> : data.length === 0 ? <Empty text="No period-wise attendance yet" /> : (
+        <table className="w-full text-xs"><thead><tr className="text-left text-slate-500"><th className="py-1">Subject</th><th>Present</th><th>Late</th><th>Absent</th><th className="text-right">%</th></tr></thead>
+          <tbody>{data.map((o) => <tr key={o.subject} className="border-t border-indigo-50"><td className="py-1">{o.subject}</td><td>{o.Present}</td><td>{o.Late}</td><td className="text-rose-600">{o.Absent}</td><td className="text-right font-bold">{o.percentage ?? "—"}</td></tr>)}</tbody></table>
+      )}
+    </Panel>
+  );
+}
+
+function StatusActions({ s, reload }) {
+  const navigate = useNavigate();
+  const markLeft = async () => {
+    if (!window.confirm(`Mark ${s.name} as Left? History is kept.`)) return;
+    await api.patch(`/students/${s.id}`, { status: "Left" }).catch((e) => toast.error(errMsg(e)));
+    reload();
+  };
+  const readmit = async () => {
+    try {
+      const { data } = await api.post(`/admissions/readmit/${s.id}`);
+      toast.success(`Re-admission application ${data.ref} created with the same student ID`);
+      navigate(`/app/admissions/${data.id}`);
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+  return s.status === "Active"
+    ? <Button variant="outline" data-testid="mark-left-btn" onClick={markLeft} className="rounded-xl">Mark as left</Button>
+    : <Button data-testid="readmit-btn" onClick={readmit} className="rounded-xl bg-[#fde047] text-[#1e1b4b] hover:bg-yellow-300">Re-admit (same ID)</Button>;
+}
 import { useAuth } from "@/context/AuthContext";
 import { Loader, Panel, StatusPill, Field, Empty, fmtDate, fmtDateTime } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -181,11 +216,11 @@ export default function StudentProfile() {
             <div className="mt-1 flex items-center gap-1 text-xs text-indigo-300"><History className="h-3 w-3" /> {s.enrolments.length} academic year(s) · {s.previous_records.length} previous-school record(s)</div>
           </div>
         </div>
-        {canManage && <TCDialog sid={s.id} />}
+        {canManage && <div className="flex gap-2"><StatusActions s={s} reload={mutate} /><TCDialog sid={s.id} /></div>}
       </div>
       <Tabs defaultValue="overview">
         <TabsList className="mb-6 flex h-auto flex-wrap justify-start bg-white p-1">
-          {[["overview", "Overview"], ["personal", "Personal & family"], ["academic", "Academic history"], ["previous", "Previous school"], ["comms", "Communication"]].map(([v, l]) => (
+          {[["overview", "Overview"], ["personal", "Personal & family"], ["academic", "Academic history"], ["previous", "Previous school"], ["health", "Health & activities"], ["comms", "Communication"]].map(([v, l]) => (
             <TabsTrigger key={v} value={v} data-testid={`profile-tab-${v}`} className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white">{l}</TabsTrigger>
           ))}
         </TabsList>
@@ -193,6 +228,7 @@ export default function StudentProfile() {
         <TabsContent value="personal"><Personal s={s} /></TabsContent>
         <TabsContent value="academic"><Academic s={s} /></TabsContent>
         <TabsContent value="previous"><Previous s={s} canManage={canManage} reload={mutate} /></TabsContent>
+        <TabsContent value="health" className="grid gap-6 lg:grid-cols-2"><HealthPanel sid={s.id} /><PeriodSummary sid={s.id} /><div className="lg:col-span-2"><ActivitiesPanel sid={s.id} canRecord={canManage || has("teacher")} /></div></TabsContent>
         <TabsContent value="comms"><Comms s={s} /></TabsContent>
       </Tabs>
     </div>

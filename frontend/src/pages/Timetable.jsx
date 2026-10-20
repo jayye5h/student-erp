@@ -140,9 +140,19 @@ function SectionView({ sectionId, date, editable }) {
   if (!sectionId) return <Empty text="Choose a section" />;
   if (!data || !cfg) return <Loader />;
   const find = (d, pid) => data.slots.find((s) => s.day === d && s.period_id === pid);
+  const autoGen = async () => {
+    try {
+      const { data: r } = await api.post(`/timetable/section/${sectionId}/auto-generate`);
+      toast.success(`Auto-generated ${r.placed} periods${r.unfilled ? ` · ${r.unfilled} left empty (no free mapped teacher)` : ""}`);
+      mutate();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
   const subFor = (d, pid) => data.substitutions.find((s) => s.date === data.dates[d] && s.period_id === pid);
   return (
     <>
+      {editable && <div className="mb-3 flex items-center gap-2"><Button size="sm" data-testid="tt-autogen-btn" onClick={autoGen} className="bg-indigo-600">Auto-generate empty periods</Button><span className="text-xs text-slate-500">Uses teacher mapping, avoids teacher clashes and spreads subjects across the week.</span></div>}
       <WeekGrid structure={data.structure} dates={data.dates} cell={(d, pid) => slotCell(find(d, pid), subFor(d, pid))}
         onCell={editable ? (d, p) => setSlot({ day: d, period: p, existing: find(d, p.id) }) : null} />
       <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500">

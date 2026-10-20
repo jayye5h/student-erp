@@ -175,6 +175,25 @@ async def ai_score(lid: str, p: Principal = Depends(A)):
     return {"score": score, "reason": data.get("reason", "")}
 
 
+@router.post("/readmit/{sid}")
+async def readmit(sid: str, p: Principal = Depends(A)):
+    r = Repo(p)
+    s = await r.get("students", sid)
+    if s["status"] == "Active":
+        raise HTTPException(400, "Student is already active")
+    if await r.find_one("leads", {"readmission_student_id": sid, "stage": {"$nin": ["Enrolled", "Rejected", "Withdrawn"]}}):
+        raise HTTPException(409, "A re-admission application is already open for this student")
+    n = await next_seq(r, "lead_ref", "leads")
+    lead = await r.insert("leads", {"ref": f"APP-{today_str()[:4]}-{n:04d}", "student_name": s["name"], "dob": s["dob"], "gender": s.get("gender", ""),
+                                   "parent_name": s["parent_name"], "parent_mobile": s["parent_mobile"], "parent_email": s.get("parent_email", ""),
+                                   "grade_id": s["current"]["grade_id"], "campus_id": "", "source": "Walk-in", "previous_school": {}, "medical": s.get("medical", ""),
+                                   "stage": "Application", "readmission_student_id": sid, "remarks": [], "ai_score": None, "assigned_to": p.name,
+                                   "stage_history": [{"stage": "Application", "at": now_iso(), "by": p.name, "note": f"Re-admission of {s['admission_no']}"}],
+                                   "documents": [{"name": d, "status": "Verified" if d != "Transfer Certificate" else "Pending"} for d in DEFAULT_DOCS]})
+    await audit(p, "admission.readmit", "student", sid, lead["ref"])
+    return lead
+
+
 @router.post("/leads/{lid}/enrol")
 async def enrol(lid: str, body: EnrolIn, p: Principal = Depends(A)):
     r = Repo(p)
@@ -196,6 +215,14 @@ async def enrol(lid: str, body: EnrolIn, p: Principal = Depends(A)):
     if not chosen:
         raise HTTPException(400, "No seat available in this grade")
     year = ay["name"][:4]
+    if lead.get("readmission_student_id"):
+        s = await r.get("students", lead["readmission_student_id"])
+        enr = {"academic_year_id": ay["id"], "academic_year": ay["name"], "grade_id": lead["grade_id"], "section_id": chosen["id"], "roll_no": roll, "status": "Active"}
+        await r.update("students", {"id": s["id"]}, {"status": "Active", "current": enr, "readmitted_on": today_str()}, push={"enrolments": {**enr, "note": "Re-admission"}})
+        await r.update("leads", {"id": lid}, {"stage": "Enrolled", "student_id": s["id"]}, push={"stage_history": {"stage": "Enrolled", "at": now_iso(), "by": p.name, "note": f"Re-admitted {s['admission_no']}"}})
+        await notify(p.tenant_id, "admission.readmitted", f"Dear Parent, {s['name']} is re-admitted with the same admission no. {s['admission_no']}. Regards [SCHOOL_CODE]", student=s, channels=("sms", "in_app"))
+        await audit(p, "admission.readmit.enrol", "student", s["id"], s["admission_no"])
+        return await r.get("students", s["id"])
     n = await next_seq(r, "admission_no", "students")
     tenant = await db.tenants.find_one({"id": p.tenant_id}, {"_id": 0})
     adm = f"{tenant.get('code', 'ADM')}/{year}/{n:04d}"

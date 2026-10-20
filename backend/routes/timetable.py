@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from core import (require, Principal, Repo, audit, notify, new_id, now_iso, student_scope, sms_configured, db)
+from core import (require, Principal, Repo, audit, notify, new_id, now_iso, student_scope, sms_configured, visible_student, db)
 
 router = APIRouter(prefix="/timetable", tags=["timetable"])
 DAY_KEYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -247,6 +247,8 @@ async def add_sub(body: SubIn, p: Principal = Depends(require("timetable:manage"
     await notify(p.tenant_id, "timetable.substitution",
                  f"Substitution: please take {grade['name']}-{sec['name']} on {body.date}, {period.get('name', '')} ({period.get('start', '')}-{period.get('end', '')}). Regards [SCHOOL_CODE]",
                  channels=("in_app",), to=sub_user["name"])
+    for stu in await r.find("students", {"current.section_id": body.section_id, "status": "Active"}):
+        await notify(p.tenant_id, "timetable.substitution.class", f"{body.date}, {period.get('name', '')}: {sub_user['name']} will take this class as substitute. Regards [SCHOOL_CODE]", student=stu, channels=("in_app",))
     await audit(p, "timetable.substitution", "section", body.section_id, f"{body.date} {body.period_id} -> {sub_user['name']}")
     return doc
 
@@ -258,6 +260,108 @@ async def del_sub(sid: str, p: Principal = Depends(require("timetable:manage")))
     await r.delete("substitutions", {"id": sid})
     await audit(p, "timetable.substitution.cancel", "substitution", sid)
     return {"ok": True}
+
+
+class PARec(BaseModel):
+    student_id: str
+    status: str
+
+
+class PAIn(BaseModel):
+    section_id: str
+    date: str
+    period_id: str
+    records: List[PARec]
+
+
+@router.post("/section/{section_id}/auto-generate")
+async def auto_generate(section_id: str, overwrite: bool = False, p: Principal = Depends(require("timetable:manage"))):
+    r = Repo(p)
+    await r.get("sections", section_id)
+    st = await get_structure(p.tenant_id)
+    pids = [x["id"] for x in st["periods"] if x["type"] == "class"]
+    if overwrite:
+        await db.timetable_slots.delete_many({"tenant_id": p.tenant_id, "section_id": section_id})
+    existing = {(s["day"], s["period_id"]) for s in await r.find("timetable_slots", {"section_id": section_id})}
+    assigns = await r.find("assignments", {"section_id": section_id})
+    if not assigns:
+        raise HTTPException(400, "Map subject teachers for this section first (Setup > Teacher mapping)")
+    busy, load = set(), {}
+    for s in await r.find("timetable_slots", {"teacher_id": {"$ne": None}}):
+        if s["section_id"] != section_id:
+            busy.add((s["teacher_id"], s["day"], s["period_id"]))
+        load[(s["teacher_id"], s["day"])] = load.get((s["teacher_id"], s["day"]), 0) + 1
+    count = {a["subject_id"]: 0 for a in assigns}
+    placed = unfilled = 0
+    for d in st["days"]:
+        used = set()
+        for pid in pids:
+            if (d, pid) in existing:
+                continue
+            opts = sorted(assigns, key=lambda a: (a["subject_id"] in used, count[a["subject_id"]]))
+            pick = next((a for a in opts if (a["teacher_id"], d, pid) not in busy and load.get((a["teacher_id"], d), 0) < 7), None)
+            if not pick:
+                unfilled += 1
+                continue
+            await r.update("timetable_slots", {"section_id": section_id, "day": d, "period_id": pid},
+                           {"subject_id": pick["subject_id"], "teacher_id": pick["teacher_id"], "label": None, "room": "", "updated_by": p.name, "updated_at": now_iso()}, upsert=True)
+            busy.add((pick["teacher_id"], d, pid))
+            load[(pick["teacher_id"], d)] = load.get((pick["teacher_id"], d), 0) + 1
+            count[pick["subject_id"]] += 1
+            used.add(pick["subject_id"])
+            placed += 1
+    await audit(p, "timetable.auto_generate", "section", section_id, f"{placed} placed, {unfilled} unfilled")
+    return {"placed": placed, "unfilled": unfilled}
+
+
+async def _pa_slot(r, p, section_id, d, period_id):
+    slot = await r.find_one("timetable_slots", {"section_id": section_id, "day": day_key(d), "period_id": period_id}) or {}
+    if p.has("institution_admin", "principal"):
+        return slot
+    sub = await r.find_one("substitutions", {"section_id": section_id, "date": d, "period_id": period_id})
+    if (sub and sub["substitute_teacher_id"] == p.user_id) or (not sub and slot.get("teacher_id") == p.user_id):
+        return slot
+    raise HTTPException(403, "Only the teacher taking this period can mark it")
+
+
+@router.get("/period-attendance")
+async def get_pa(section_id: str, date: str, period_id: str, p: Principal = Depends(require("attendance:mark"))):
+    r = Repo(p)
+    slot = await _pa_slot(r, p, section_id, date, period_id)
+    marks = {m["student_id"]: m["status"] for m in await r.find("period_attendance", {"section_id": section_id, "date": date, "period_id": period_id})}
+    studs = await r.find("students", {"current.section_id": section_id, "status": "Active"}, sort=[("current.roll_no", 1)], proj={"id": 1, "name": 1, "current": 1})
+    subjects, _ = await _names(r)
+    return {"subject": subjects.get(slot.get("subject_id")) or slot.get("label") or "", "students": [{**s, "status": marks.get(s["id"])} for s in studs]}
+
+
+@router.post("/period-attendance")
+async def save_pa(body: PAIn, p: Principal = Depends(require("attendance:mark"))):
+    r = Repo(p)
+    slot = await _pa_slot(r, p, body.section_id, body.date, body.period_id)
+    for rec in body.records:
+        if rec.status not in ("Present", "Absent", "Late"):
+            raise HTTPException(400, "Invalid status")
+        await r.update("period_attendance", {"student_id": rec.student_id, "date": body.date, "period_id": body.period_id},
+                       {"status": rec.status, "section_id": body.section_id, "subject_id": slot.get("subject_id"), "marked_by": p.name, "marked_at": now_iso()}, upsert=True)
+    await audit(p, "attendance.period", "section", body.section_id, f"{body.date} {body.period_id}")
+    return {"ok": True}
+
+
+@router.get("/period-attendance/student/{sid}")
+async def pa_student(sid: str, p: Principal = Depends(require("attendance:read"))):
+    r = Repo(p)
+    await visible_student(r, p, sid)
+    subjects, _ = await _names(r)
+    rows = await r.aggregate("period_attendance", [{"$match": {"student_id": sid}}, {"$group": {"_id": {"s": "$subject_id", "st": "$status"}, "n": {"$sum": 1}}}])
+    out = {}
+    for x in rows:
+        k = subjects.get(x["_id"]["s"], "Activity")
+        o = out.setdefault(k, {"subject": k, "Present": 0, "Absent": 0, "Late": 0})
+        o[x["_id"]["st"]] += x["n"]
+    for o in out.values():
+        tot = o["Present"] + o["Absent"] + o["Late"]
+        o["percentage"] = round(100 * (o["Present"] + o["Late"]) / tot, 1) if tot else None
+    return sorted(out.values(), key=lambda o: o["subject"])
 
 
 msg_router = APIRouter(tags=["messaging"])

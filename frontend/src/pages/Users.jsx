@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
-const ROLES = [["institution_admin", "Institution Admin"], ["principal", "Principal"], ["admission_staff", "Admission Staff"], ["teacher", "Teacher"], ["parent", "Parent"], ["student", "Student"]];
+const ROLES = [["institution_admin", "Institution Admin"], ["principal", "Principal"], ["admission_staff", "Admission Staff"], ["teacher", "Teacher"], ["health_officer", "Health Officer"], ["parent", "Parent"], ["student", "Student"]];
 
 function NewUser({ onDone }) {
   const [open, setOpen] = useState(false);

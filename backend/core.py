@@ -67,16 +67,17 @@ def decode_token(token, typ):
     return payload if payload.get("type") == typ else None
 
 
-TENANT_ROLES = ["institution_admin", "principal", "admission_staff", "teacher", "parent", "student"]
+TENANT_ROLES = ["institution_admin", "principal", "admission_staff", "teacher", "parent", "student", "health_officer"]
 OFFICE_ROLES = {"institution_admin", "principal", "admission_staff"}
 PERMS = {
     "institution_admin": {"config:manage", "users:manage", "admissions:manage", "students:manage", "students:read",
                           "attendance:mark", "attendance:read", "leave:approve", "exams:manage", "marks:enter",
                           "reportcards:manage", "reportcards:view", "logs:read", "ai:query", "dashboard:admin",
-                          "timetable:manage", "timetable:view"},
+                          "timetable:manage", "timetable:view", "health:manage", "messages:publish", "data:export"},
     "principal": {"admissions:manage", "students:manage", "students:read", "attendance:mark", "attendance:read",
                   "leave:approve", "exams:manage", "marks:enter", "reportcards:manage", "reportcards:view",
-                  "logs:read", "ai:query", "dashboard:admin", "timetable:manage", "timetable:view"},
+                  "logs:read", "ai:query", "dashboard:admin", "timetable:manage", "timetable:view", "health:manage", "messages:publish"},
+    "health_officer": {"students:read", "health:manage", "timetable:view"},
     "admission_staff": {"admissions:manage", "students:read", "dashboard:admin", "timetable:view"},
     "teacher": {"students:read", "attendance:mark", "attendance:read", "leave:approve", "marks:enter",
                 "reportcards:view", "reportcards:remark", "dashboard:teacher", "timetable:view"},
@@ -252,7 +253,7 @@ async def next_seq(r: Repo, key, coll):
 
 
 async def student_scope(r: Repo, p: Principal):
-    if p.is_office:
+    if p.is_office or p.has("health_officer"):
         return {}
     ors = []
     if p.has("teacher"):

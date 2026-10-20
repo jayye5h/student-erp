@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Search, ArrowUpRight } from "lucide-react";
-import { useApi, api, errMsg, useConfig } from "@/lib/api";
+import { useApi, api, errMsg, useConfig, API } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader, Loader, Empty, Panel, Field, StatusPill } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -58,7 +58,10 @@ export default function Students() {
   return (
     <div>
       <PageHeader eyebrow="Student Information System" title="Students" subtitle="One student ID across every academic year. Open a profile for the full 360° view."
-        actions={has("institution_admin", "principal") && <Promote onDone={mutate} />} />
+        actions={has("institution_admin", "principal") && <>
+          {has("institution_admin") && <a href={`${API}/export/students.csv`} data-testid="export-students-btn"><Button variant="outline" className="rounded-xl border-indigo-200">Export CSV (no health data)</Button></a>}
+          <Promote onDone={mutate} />
+        </>} />
       <Panel>
         <div className="mb-4 flex flex-wrap gap-3">
           <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><Input data-testid="student-search-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or admission no." className="h-10 w-64 rounded-xl pl-9" /></div>

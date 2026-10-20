@@ -5,6 +5,7 @@ import { useApi, useConfig } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader, StatCard, Panel, Loader, Empty } from "@/components/common";
 import { AIQueryBox } from "@/components/AIQueryBox";
+import { OnlineClassesPanel, MessagesPanel } from "@/components/StudentExtras";
 
 const FUNNEL = ["Enquiry", "Application", "Documents", "Verification", "Test/Interview", "Offer", "Accepted", "Enrolled"];
 
@@ -24,6 +25,20 @@ function AlertsPanel() {
           ))}
         </div>
       )}
+    </Panel>
+  );
+}
+
+function PendingAchievements() {
+  const { data } = useApi("/achievements?status=Verified");
+  const { data: sub } = useApi("/achievements?status=Submitted");
+  return (
+    <Panel title="Achievements awaiting action" testid="pending-achievements-panel" action={<Link to="/app/achievements" className="text-xs font-semibold text-indigo-600">Review →</Link>}>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-lg bg-amber-50 p-3"><div className="text-xs text-amber-700">To verify</div><div className="font-display text-2xl font-extrabold text-amber-800">{sub?.length ?? "—"}</div></div>
+        <div className="rounded-lg bg-indigo-50 p-3"><div className="text-xs text-indigo-700">To approve</div><div className="font-display text-2xl font-extrabold text-indigo-800">{data?.length ?? "—"}</div></div>
+      </div>
+      <Link to="/app/achievements" className="mt-3 block text-xs text-slate-500">Hall of Fame →</Link>
     </Panel>
   );
 }
@@ -62,6 +77,8 @@ export default function AdminDashboard() {
           </div>
         </Panel>
         <AlertsPanel />
+        <div className="lg:col-span-2 grid gap-6 md:grid-cols-2"><MessagesPanel /><OnlineClassesPanel /></div>
+        <PendingAchievements />
         <Panel title="Admission funnel" className="lg:col-span-2" testid="admission-funnel-panel" action={<Link to="/app/admissions" className="text-xs font-semibold text-indigo-600">Open pipeline →</Link>}>
           <div className="h-48">
             <ResponsiveContainer>

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TodayTimetable, SubjectPerformance, MonthlyAttendance, ProfileCard, Onboarding } from "@/components/FamilyPanels";
+import { HealthPanel, ActivitiesPanel, OnlineClassesPanel, MessagesPanel } from "@/components/StudentExtras";
 
 const DOT = { Present: "bg-emerald-500", Absent: "bg-rose-500", Late: "bg-amber-500", Leave: "bg-indigo-500", "Half-Day": "bg-orange-400" };
 
@@ -70,6 +71,10 @@ function ChildView({ c, isParent, reload }) {
         </div>
       </Panel>
       <MonthlyAttendance c={c} />
+      <OnlineClassesPanel />
+      <MessagesPanel />
+      <div className="lg:col-span-2"><ActivitiesPanel sid={c.id} key={`a-${c.id}`} /></div>
+      <HealthPanel sid={c.id} key={`h-${c.id}`} />
       <Panel title="Report cards" testid="child-report-cards">
         {c.report_cards.length === 0 ? <Empty text="No published report cards yet" /> : c.report_cards.map((r) => (
           <Link key={r.id} to={`/app/report-cards/${r.id}`} data-testid={`child-report-${r.id}`} className="lift mb-2 flex items-center justify-between rounded-xl border border-indigo-100 px-4 py-3">

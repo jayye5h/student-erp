@@ -83,6 +83,43 @@ function Summary({ section }) {
   );
 }
 
+function PeriodWise({ section, date }) {
+  const { data: st } = useApi("/timetable/structure");
+  const [pid, setPid] = useState("");
+  const { data, mutate, error } = useApi(section && pid ? `/timetable/period-attendance?section_id=${section}&date=${date}&period_id=${pid}` : null, { shouldRetryOnError: false });
+  const [m, setM] = useState({});
+  useEffect(() => {
+    if (data) setM(Object.fromEntries(data.students.map((s) => [s.id, s.status || "Present"])));
+  }, [data]);
+  const save = async () => {
+    try {
+      await api.post("/timetable/period-attendance", { section_id: section, date, period_id: pid, records: Object.entries(m).map(([student_id, status]) => ({ student_id, status })) });
+      toast.success("Period attendance saved");
+      mutate();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+  return (
+    <Panel title="Period-wise attendance" testid="period-attendance" action={st && (
+      <Select value={pid} onValueChange={setPid}><SelectTrigger className="h-8 w-44 text-xs" data-testid="pa-period-select"><SelectValue placeholder="Choose period" /></SelectTrigger>
+        <SelectContent>{st.periods.filter((x) => x.type === "class").map((x) => <SelectItem key={x.id} value={x.id}>{x.name} · {x.start}</SelectItem>)}</SelectContent></Select>)}>
+      {!section || !pid ? <Empty text="Choose a section and period" /> : error ? <Empty text={errMsg(error)} /> : !data ? <Loader /> : (
+        <>
+          <div className="mb-2 text-xs text-slate-500">Subject: <b>{data.subject || "—"}</b></div>
+          {data.students.map((s) => (
+            <div key={s.id} className="flex items-center justify-between py-1 text-sm" data-testid={`pa-row-${s.id}`}>
+              <span>{s.name}</span>
+              <div className="flex gap-1">{["Present", "Late", "Absent"].map((x) => <button key={x} data-testid={`pa-${s.id}-${x.toLowerCase()}`} onClick={() => setM({ ...m, [s.id]: x })} className={`h-7 w-7 rounded text-[10px] font-bold ${m[s.id] === x ? (x === "Absent" ? "bg-rose-500 text-white" : x === "Late" ? "bg-amber-500 text-white" : "bg-emerald-500 text-white") : "bg-slate-100 text-slate-500"}`}>{x[0]}</button>)}</div>
+            </div>
+          ))}
+          <Button size="sm" data-testid="pa-save-btn" onClick={save} className="mt-3 bg-indigo-600">Save period attendance</Button>
+        </>
+      )}
+    </Panel>
+  );
+}
+
 export default function Attendance() {
   const [params] = useSearchParams();
   const { cfg, sectionLabel, sortedSections } = useConfig();
@@ -106,7 +143,7 @@ export default function Attendance() {
         </>} />
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3"><Sheet section={section} date={date} key={`${section}-${date}-${user.user_id}`} /></div>
-        <div className="lg:col-span-2"><Summary section={section} /></div>
+        <div className="lg:col-span-2 space-y-6"><Summary section={section} /><PeriodWise section={section} date={date} key={`pw-${section}-${date}`} /></div>
       </div>
     </div>
   );

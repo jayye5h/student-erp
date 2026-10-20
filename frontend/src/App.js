@@ -21,6 +21,7 @@ import ReportCardPage from "@/pages/ReportCardPage";
 import Users from "@/pages/Users";
 import Logs from "@/pages/Logs";
 import Timetable from "@/pages/Timetable";
+import { AchievementsPage, OnlineClassesPage, PrincipalDeskPage } from "@/pages/Engage";
 import { Loader } from "@/components/common";
 
 function Protected({ children }) {
@@ -53,6 +54,9 @@ function AppRouter() {
         <Route path="users" element={<Users />} />
         <Route path="logs" element={<Logs />} />
         <Route path="timetable" element={<Timetable />} />
+        <Route path="achievements" element={<AchievementsPage />} />
+        <Route path="online-classes" element={<OnlineClassesPage />} />
+        <Route path="principal-desk" element={<PrincipalDeskPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

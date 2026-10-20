@@ -297,7 +297,32 @@ async def seed_timetable():
     await db.timetable_slots.insert_many(docs)
 
 
+async def seed_engagement():
+    if not await db.tenants.find_one({"id": TID}) or await db.health_records.find_one({"tenant_id": TID}):
+        return
+    rnd = random.Random(11)
+    for s in await db.students.find({"tenant_id": TID}, {"_id": 0}).to_list(100):
+        g = int(s["dob"][:4])
+        for i, y in enumerate(["2024-25", "2025-26", "2026-27"]):
+            age = int(y[:4]) - g
+            h = round(100 + age * 5.2 + rnd.uniform(-4, 4), 1)
+            w = round(14 + age * 2.6 + rnd.uniform(-3, 3), 1)
+            await db.health_records.insert_one({"id": new_id(), "tenant_id": TID, "student_id": s["id"], "date": f"{y[:4]}-07-1{i}", "height_cm": h, "weight_kg": w,
+                                                "bmi": round(w / ((h / 100) ** 2), 1), "vision": "6/6", "notes": "Annual check-up", "academic_year": y, "recorded_by": "School Nurse", "created_at": now_iso()})
+    kid = await db.students.find_one({"tenant_id": TID, "parent_email": "parent@greenfield.demo", "user_id": {"$ne": None}}, {"_id": 0})
+    if kid:
+        for kind, nm, pos in (("Internal", "Inter-house football", "Winner"), ("External", "District athletics 400m", "2nd")):
+            await db.activities.insert_one({"id": new_id(), "tenant_id": TID, "student_id": kid["id"], "kind": kind, "category": "Sports", "name": nm, "level": "School" if kind == "Internal" else "District",
+                                            "position": pos, "date": "2026-08-20", "academic_year": "2026-27", "recorded_by": "Anita Rao", "created_at": now_iso()})
+        await db.achievements.insert_one({"id": new_id(), "tenant_id": TID, "student_id": kid["id"], "student_name": kid["name"], "section_id": kid["current"]["section_id"], "title": "Gold medal, National Science Olympiad (Level 1)",
+                                          "category": "Olympiad", "level": "National", "date": "2026-02-10", "description": "Top 1% nationally", "evidence_url": "", "status": "Published", "hall_of_fame": True,
+                                          "submitted_by": "Sanjay Mehta", "history": [], "published_at": now_iso(), "created_at": now_iso()})
+    await db.principal_messages.insert_one({"id": new_id(), "tenant_id": TID, "title": "Welcome to Term 2", "body": "Dear families, Term 2 begins with the Mid-Term reviews. Please check the timetable and attendance on the portal regularly.",
+                                            "audio_url": "", "video_url": "", "audience": "all", "target_ids": [], "author": "Dr. Sunita Kulkarni", "published_at": now_iso(), "created_at": now_iso()})
+
+
 async def seed_all():
     await seed_demo()
     await seed_superadmin()
     await seed_timetable()
+    await seed_engagement()
