@@ -77,6 +77,9 @@ function Hero() {
               <span key={p} className="fade-up rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur" style={{ animationDelay: `${200 + i * 60}ms` }}>{p}</span>
             ))}
           </div>
+          <div className="mt-8 overflow-hidden rounded-2xl border-2 border-white/80 shadow-xl lg:hidden">
+            <img src={HERO_2} alt="Two smart Indian school students, a girl and a boy in uniform, holding books" className="h-64 w-full object-cover object-[center_20%]" />
+          </div>
         </div>
         <div className="relative hidden lg:col-span-5 lg:block fade-up" style={{ animationDelay: "150ms" }}>
           <div className="ml-auto w-[22rem] overflow-hidden rounded-3xl border-4 border-white/90 shadow-2xl rotate-2">

@@ -43,9 +43,9 @@ export function SubjectPerformance({ c }) {
         <>
           <div className="h-48">
             <ResponsiveContainer>
-              <BarChart data={c.subject_performance} margin={{ left: -20 }}>
+              <BarChart data={c.subject_performance} margin={{ left: -20, right: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#eef0ff" vertical={false} />
-                <XAxis dataKey="subject" fontSize={10} interval={0} />
+                <XAxis dataKey="subject" fontSize={10} interval={0} tickFormatter={(s) => (s.length > 9 ? `${s.slice(0, 7)}…` : s)} />
                 <YAxis domain={[0, 100]} fontSize={10} />
                 <Tooltip formatter={(v, n, o) => [`${v}% (${o.payload.grade})`, "Score"]} />
                 <Bar dataKey="percentage" radius={[4, 4, 0, 0]}>{c.subject_performance.map((s) => <Cell key={s.subject} fill={barColor(s.percentage || 0)} />)}</Bar>

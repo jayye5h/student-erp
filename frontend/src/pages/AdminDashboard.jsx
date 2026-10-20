@@ -43,12 +43,12 @@ export default function AdminDashboard() {
         <StatCard testid="stat-students" label="Active students" value={data.students} icon={Users} hint={`${data.sections} sections`} />
         <StatCard testid="stat-attendance-today" label="Attendance today" value={rate != null ? `${rate}%` : "—"} icon={UserCheck} tone="emerald" hint={`${marked} marked · ${t.Absent || 0} absent`} />
         <StatCard testid="stat-leads" label="Admission leads" value={Object.values(data.funnel).reduce((a, b) => a + b, 0)} icon={UserPlus} tone="amber" hint={`${data.funnel.Enrolled || 0} enrolled`} />
-        <StatCard testid="stat-pending-leaves" label="Pending leaves" value={data.pending_leaves} icon={CalendarOff} tone="violet" hint={`${data.staff} staff · ${data.parents} parents`} />
+        <StatCard testid="stat-pending-leaves" label="Pending leaves" value={data.pending_leaves} icon={CalendarOff} tone="violet" hint={`${data.staff} staff · ${data.parents} parent${data.parents === 1 ? "" : "s"}`} />
       </div>
       {has("institution_admin", "principal") && <div className="mt-6"><AIQueryBox /></div>}
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Panel title="Attendance trend (3 weeks)" className="lg:col-span-2" testid="attendance-trend-panel">
-          <div className="h-64">
+          <div className="h-52">
             <ResponsiveContainer>
               <AreaChart data={data.trend}>
                 <defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#4f46e5" stopOpacity={0.3} /><stop offset="100%" stopColor="#4f46e5" stopOpacity={0} /></linearGradient></defs>
@@ -63,7 +63,7 @@ export default function AdminDashboard() {
         </Panel>
         <AlertsPanel />
         <Panel title="Admission funnel" className="lg:col-span-2" testid="admission-funnel-panel" action={<Link to="/app/admissions" className="text-xs font-semibold text-indigo-600">Open pipeline →</Link>}>
-          <div className="h-56">
+          <div className="h-48">
             <ResponsiveContainer>
               <BarChart data={funnel}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#eef0ff" vertical={false} />

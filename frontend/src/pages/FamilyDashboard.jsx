@@ -123,7 +123,7 @@ export default function FamilyDashboard() {
           <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
             <StatCard testid="child-today-status" label="Today" value={c.today || "Not marked"} icon={CalendarCheck} tone={c.today === "Absent" ? "rose" : "emerald"} hint={`${c.name} · ${c.class}`} />
             <StatCard testid="child-attendance-pct" label="Attendance (year)" value={c.attendance.percentage != null ? `${c.attendance.percentage}%` : "—"} icon={CalendarCheck} hint={`${c.attendance.total} days recorded`} />
-            <StatCard testid="child-latest-result" label="Latest result" value={c.report_cards[0] ? `${c.report_cards[0].overall?.percentage}%` : "—"} icon={FileText} tone="violet" />
+            <StatCard testid="child-latest-result" label="Latest result" value={c.latest_card ? `${c.latest_card.overall?.percentage}%` : "—"} icon={FileText} tone="violet" />
             <StatCard testid="child-roll" label="Roll no." value={c.roll_no} icon={FileText} tone="sky" hint={c.admission_no} />
           </div>
           <ChildView c={c} isParent={isParent} reload={mutate} />

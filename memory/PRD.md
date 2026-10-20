@@ -34,6 +34,15 @@ Biglyp Ops super admin · Institution admin · Principal · Admission staff · T
 - Users & roles, notifications log, audit trail
 - Security fixes after test round 1: lockout keyed by email, regex escaping, class-teacher-only attendance/leave, status enum, config validation, atomic counters
 
+## Implemented (2026-10-20, round 2)
+- Twilio SMS sending wired (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_FROM in backend/.env); keys not provided yet → SMS logged only, status banner on Logs page; email deferred (logged only)
+- Timetable: editable days/periods structure, per-section weekly grid with clash detection, activities, rooms, teacher "My week", substitutions with free-teacher suggestions + in-app notice, read-only parent/student view
+- Login page: School admin/staff and Parent/Student tabs with pre-filled demo credentials (user request)
+- Parent/student dashboard: today's timetable with Now badge, subject-wise performance chart + teacher remark, student profile, onboarding checklist (parent), monthly attendance, plus existing attendance strip, report cards, exams, leaves, per-child notifications
+- Landing hero redesigned with Indian classroom photo + generated boy/girl students photo
+- Compact, sharper density across the app (smaller paddings, radius, sidebar)
+- 4 extra demo teachers; seeded timetable complete for all sections
+
 ## Backlog
 - P0: Fee module integration with client's existing system; real SMS/email/WhatsApp sending
 - P1: Timetable & substitutions, homework/assignments, Principal's desk, bulk CSV import, custom form builder, admission workflow builder, period-wise attendance, document upload (object storage) + AI document verification

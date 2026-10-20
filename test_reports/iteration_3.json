@@ -1,0 +1,44 @@
+{
+  "summary": "Iteration 3: tested the new login tabs, parent/student dashboard panels, the hero duo image, the compact density and the iteration_2 fixes. Backend: new suite test_family_dashboard.py has 21/21 passing. Regression: test_timetable_api.py 22/22 and test_biglyp_api.py 28/28 when run serially. Frontend: all requested flows work at 1920 and 390. No critical issues; a few minor UX/seed issues are listed below.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "seed timetable", "issue": "Sections 9-A, 8-A and 10-B have only 1 Social Science period per week (other subjects have 11-14). 10-A and 9-B are balanced (9-11 each). It is unrealistic for a demo."},
+      {"endpoint": "/api/dashboard/family", "issue": "Only the last 20 notifications across all children are fetched, and the per-child filter runs on the client. A busy sibling can push the other child's notifications out of view."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FamilyDashboard StatCard 'Latest result'", "issue": "It uses c.report_cards[0], which is unsorted. The subject panel uses latest_card (sorted by published_at). With more than one published card, the two can disagree.", "selector": "[data-testid='child-latest-result']", "priority": "LOW"},
+      {"component": "SubjectPerformance chart (mobile 390)", "issue": "The last X-axis label 'Social Science' is clipped on the right ('Social Scienc').", "selector": "[data-testid='family-subject-performance']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Parent/Student dashboard 1920", "issues": ["The Subject-wise performance panel is much shorter than Today's timetable in the same row, leaving a large blank area", "The right column below Monthly attendance is empty next to Report cards/Exams/Leaves", "Onboarding item text 'Pending document uploads' is shown ticked as done, which is confusing copy"]},
+      {"screen": "Leave dialog / Timetable week navigator / Substitutions date", "issues": ["These use the browser's native <input type=date> (shows 10/20/2026) instead of the shadcn Calendar date picker"]},
+      {"screen": "Landing hero mobile 390", "issues": ["The students-duo photo is hidden below lg, so mobile users never see the new boy/girl photo. Consider showing a cropped version"]},
+      {"screen": "Global toasts", "issues": ["Top-right sonner toasts cover the page-header actions (timetable week date input) for a few seconds"]},
+      {"screen": "Admin dashboard", "issues": ["'12 staff · 1 parents' should handle the singular ('1 parent')"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_family_dashboard.py", "/app/backend/tests/test_timetable_api.py", "/app/backend/tests/test_biglyp_api.py", "/app/test_reports/pytest/pytest_iter3_family.xml"],
+  "action_items": [
+    "Rebalance seed_timetable so 9-A, 8-A and 10-B get about 8-10 Social Science periods per week",
+    "Use latest_card for the 'Latest result' StatCard (or sort report_cards by published_at desc)",
+    "Optional: swap the native date inputs for the shadcn Calendar popover, show the duo photo on mobile, and fill the empty space in the family dashboard grid"
+  ],
+  "critical_code_review_comments": [
+    "routes/dashboard.py family_dash: N+1 queries per child (about 10 queries per child). Fine for 2 children but could be batched",
+    "FamilyPanels TodayTimetable 'Now' uses the browser's local time while the period times are school-local. Users in another timezone will see a wrong 'Now'",
+    "Family notifications: filter by student server-side, or raise the limit per child",
+    "test_biglyp_api.py previously left leave and report-card notifications in the demo parent's feed (its cleanup only matched TEST_ text). Fixed with a session-start timestamp cleanup"
+  ],
+  "updated_files": ["/app/backend/tests/test_family_dashboard.py (new)", "/app/backend/tests/test_biglyp_api.py (notification cleanup; deactivated-login assertion now accepts the intentional 403)"],
+  "success_rate": {"backend": "100%", "frontend": "100% functional (minor design notes only)"},
+  "test_credentials": "From /app/memory/test_credentials.md: admin@, parent@, student@, priya.nair@, sameer.khan@, kavita.joshi@, deepak.rao@greenfield.demo / Demo@1234",
+  "seed_data_creation": "None kept. A TEST_ leave (API and UI), a TEST_ substitution (cancelled via the UI) and their notifications were all removed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the suites serially: python -m pytest tests/<file> -n0. Under xdist, test_biglyp_api's report-card test races. Server date is 2026-10-20 (Tue). Parent has Myra 9-A (51.4%, rank 9/16) and Aarav 10-A (85.2%, rank 3/8). The student portal correctly hides onboarding, registered mobile, apply leave and the child selector. Verified the iteration_2 fixes: week nav is hidden on the Substitutions and Periods tabs, new period gets +40 min, cancel toast 'Substitution cancelled' appears, headers show '20 Oct', the logs show 'Delivered', and bad dates return 400.",
+  "rca of the issue": "Stale notifications in the parent feed ('2026-27 report card available' while only 2025-26 is published) came from test_biglyp_api runs that publish and then delete cards without deleting the notifications. The test cleanup is now fixed and the stale rows were removed."
+}

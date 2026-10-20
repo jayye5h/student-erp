@@ -122,7 +122,9 @@ async def family_dash(p: Principal = Depends(current_principal)):
                     "profile": {"dob": s.get("dob"), "blood_group": s.get("blood_group"), "house": s.get("house"), "parent_name": s.get("parent_name"),
                                 "parent_mobile": s.get("parent_mobile"), "admission_date": s.get("admission_date"),
                                 "class_teacher": tnames.get(sec.get("class_teacher_id"), ""), "academic_year": s["current"].get("academic_year")}})
-    notes = await r.find("notifications", {"student_id": {"$in": [k["id"] for k in kids]}, "channel": "in_app"}, sort=[("created_at", -1)], limit=20)
+    notes = []
+    for k in kids:
+        notes += await r.find("notifications", {"student_id": k["id"], "channel": "in_app"}, sort=[("created_at", -1)], limit=20)
     return {"children": out, "notifications": notes}
 
 
