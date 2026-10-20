@@ -182,7 +182,7 @@ export default function ApplicantDetail() {
         <div>
           <div className="font-mono-ui text-xs text-indigo-600">{lead.ref}</div>
           <h1 className="text-3xl font-extrabold text-[#1e1b4b]" data-testid="applicant-name">{lead.student_name}</h1>
-          <div className="text-sm text-slate-500">{gradeName(lead.grade_id)} · DOB {lead.dob} · {lead.gender} · Source: {lead.source} · Counsellor: {lead.assigned_to}</div>
+          <div className="text-sm text-slate-500">{[gradeName(lead.grade_id), `DOB ${lead.dob}`, lead.gender, `Source: ${lead.source}`, `Counsellor: ${lead.assigned_to}`].filter(Boolean).join(" · ")}</div>
         </div>
         <StatusPill status={lead.stage} testid="applicant-stage" />
       </div>

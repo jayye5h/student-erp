@@ -123,7 +123,7 @@ export default function FamilyDashboard() {
           </div>
           <ChildView c={c} isParent={isParent} reload={mutate} />
           <Panel title={<span className="flex items-center gap-2"><Bell className="h-4 w-4" /> Notifications</span>} className="mt-6" testid="family-notifications">
-            {data.notifications.length === 0 ? <Empty text="No notifications" /> : data.notifications.map((n) => (
+            {data.notifications.filter((n) => n.student_id === c.id).length === 0 ? <Empty text="No notifications" /> : data.notifications.filter((n) => n.student_id === c.id).map((n) => (
               <div key={n.id} className="border-b border-indigo-50 py-2.5 text-sm last:border-0"><div>{n.message}</div><div className="text-xs text-slate-400">{fmtDateTime(n.created_at)}</div></div>
             ))}
           </Panel>

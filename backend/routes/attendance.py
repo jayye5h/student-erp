@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Optional, List
 from core import (require, Principal, Repo, audit, notify, now_iso, today_str, student_scope, visible_student,
-                  can_manage_section, teacher_section_ids, db)
+                  can_manage_section, class_section_ids, db)
 
 router = APIRouter(tags=["attendance"])
 STATUSES = ["Present", "Absent", "Late", "Half-Day", "Leave", "Excused"]
@@ -177,7 +177,7 @@ async def apply_leave(body: LeaveIn, p: Principal = Depends(require("leave:apply
 async def decide(lid: str, body: DecideIn, p: Principal = Depends(require("leave:approve"))):
     r = Repo(p)
     lv = await r.get("leaves", lid)
-    if not (p.is_office or lv["section_id"] in await teacher_section_ids(r, p)):
+    if not (p.is_office or lv["section_id"] in await class_section_ids(r, p)):
         raise HTTPException(404, "Not found")
     if body.status not in ("Approved", "Rejected"):
         raise HTTPException(400, "Invalid decision")

@@ -89,6 +89,8 @@ async def set_status(tid: str, body: StatusIn, p: Principal = Depends(P)):
     t = await db.tenants.find_one({"id": tid}, {"_id": 0})
     if not t:
         raise HTTPException(404, "Not found")
+    if body.status not in ("Onboarding", "Live", "Suspended", "Verified", "Rejected", "More Information Required", "Under Review"):
+        raise HTTPException(400, "Invalid status")
     upd = {"status": body.status}
     if body.status == "Live":
         pending = [i["item"] for i in await checklist(tid) if not i["done"]]

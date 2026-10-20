@@ -45,6 +45,9 @@ def _kind(kind):
 async def create(kind: str, body: dict, p: Principal = Depends(require("config:manage"))):
     r = Repo(p)
     doc = clean(body, _kind(kind))
+    required = ["section_id", "subject_id", "teacher_id"] if kind == "assignments" else (["name", "grade_id"] if kind == "sections" else ["name"])
+    if any(not doc.get(k) for k in required):
+        raise HTTPException(400, f"Required: {', '.join(required)}")
     if kind == "academic_years" and doc.get("is_current"):
         await r.update_many("academic_years", {}, {"is_current": False})
     if kind == "assignments":
@@ -73,6 +76,12 @@ async def delete(kind: str, id_: str, p: Principal = Depends(require("config:man
     await r.get(kind, id_)
     if kind == "sections" and await r.count("students", {"current.section_id": id_}):
         raise HTTPException(400, "Section has students; move them first")
+    if kind == "grades" and await r.count("sections", {"grade_id": id_}):
+        raise HTTPException(400, "Grade has sections; delete them first")
+    if kind == "subjects":
+        await db.assignments.delete_many({"tenant_id": p.tenant_id, "subject_id": id_})
+    if kind == "sections":
+        await db.assignments.delete_many({"tenant_id": p.tenant_id, "section_id": id_})
     await r.delete(kind, {"id": id_})
     await audit(p, f"config.{kind}.delete", kind, id_)
     return {"ok": True}

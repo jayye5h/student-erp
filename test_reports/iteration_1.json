@@ -1,0 +1,60 @@
+{
+  "summary": "First full E2E run of the BiglypEnroll ERP. Backend: 28 pytest cases in /app/backend/tests/test_biglyp_api.py covering auth, RBAC, tenant isolation, platform, config, admissions, students, attendance and leaves, exams, report cards, users, logs, AI (live Claude calls) and dashboards. 27 passed. The 1 failure is a real bug: brute-force lockout does not work reliably. A few extra API probes found an HTTP 500 caused by regex injection. Frontend: Playwright checked every flow in the review request at desktop size, plus a mobile check. All core flows work: landing -> login, role-based dashboards, the Biglyp Ops nav item for the super admin, tenant create, go-live blocked without an override and allowed with a reason, Setup (profile save, campus add/delete, teacher mapping persists), admissions kanban (new enquiry, duplicate 409 toast, stage move, scores/composite, remark, AI lead score, enrol redirects to the profile), student profile (medical shown to admin and hidden from teacher, year selector 2025-26/2026-27 with monthly attendance, previous record add + verify, TC dialog), bulk promotion (history kept), teacher attendance (2 alerts logged, chronic flag), parent leave apply -> teacher approve, marks (over-max rejected, locked exam disabled), report cards (ICSE generate, card sheet with rank/attendance, AI remark, save, publish -> parent sees it, parent gets not-found on another child's card), Users (multi-role create, toggle role, reset password, deactivate -> login blocked), Logs (channel filter, audit), mobile menu. All TEST data and test side effects were cleaned up afterwards, and seed state was restored (10-A has no attendance today, no current-year 10-A report cards, Greenfield motto restored).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/login", "issue": "Brute-force lockout is unreliable. The lockout key is f'{request.client.host}:{email}', and behind the k8s ingress request.client.host is the ingress pod IP, which changes between requests (seen: 10.66.5.130 and 10.66.0.11). Failures get split across several counters: 6-7 bad attempts in a row all returned 401, never 429. Fix: key on the email only, or on the first IP in X-Forwarded-For plus the email.", "priority": "HIGH"},
+      {"endpoint": "POST /api/admissions/leads (also GET /api/admissions/leads?q=, GET /api/students?q=)", "issue": "User input is passed into $regex without re.escape. A student name containing '(' returns 500 (pymongo OperationFailure: invalid regex). Names with '.' or '+' silently break the duplicate check, and this is a regex-injection risk. Fix: wrap student_name and q with re.escape().", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/auth/login", "issue": "After locked_until expires, the count is never reset (it stays >=5), so the next single failure re-locks the account for another 15 minutes."},
+      {"endpoint": "attendance/leaves RBAC (core.teacher_section_ids)", "issue": "Any subject teacher can mark attendance and approve or reject leaves for every section they teach, not only as class teacher. Example: Anita (Maths in all sections) approved a leave for Myra (9-A, class teacher Meera) and got 200 on /attendance/sheet for 9-A. Confirm whether this is intended. The spec implies the class teacher only."},
+      {"endpoint": "PATCH /api/platform/tenants/{id}/status", "issue": "The status value is not validated. 'Banana' is accepted and saved. Restrict it to an enum."},
+      {"endpoint": "POST /api/config/{kind}", "issue": "There is no validation of required fields: an empty body creates a campus with no name. Deleting a grade with sections, or a subject with assignments, leaves orphans behind."},
+      {"endpoint": "POST /api/admissions/leads, enrol", "issue": "The lead ref (count+1) and admission number (count+1) can collide after deletions. Use an atomic counter."},
+      {"endpoint": "POST /api/admissions/leads/{id}/ai-score", "issue": "The facts sent to Claude label len(stage_history) as 'days_in_pipeline'. Claude then wrote 'fast pipeline progression (2 days)', which is misleading."},
+      {"endpoint": "compute_card / promote", "issue": "Missing marks are silently left out of the weighting. Krish's Maths shows Mid-Term '—' but still 92% / Pass, so ranks are built on incomplete data. Also, a student with no report card is auto-promoted. Suggest flagging incomplete marks and blocking or warning on promotion without results."},
+      {"endpoint": "ICSE format", "issue": "ICSE cards still use the CBSE grade scale (A1..E). Only the pass mark changes (35)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FamilyDashboard notifications", "issue": "With Myra selected, the Notifications panel lists Aarav's messages. /dashboard/family returns notifications for all children combined, so they are not filtered per child.", "selector": "[data-testid='child-tab-0']", "priority": "MEDIUM"},
+      {"component": "Admissions new-enquiry dialog", "issue": "If the form is opened right after page load, before config has loaded, the Grade select has no options. Kanban cards also render without grade names at first. Add a loading state or disable the button until cfg has loaded.", "selector": "[data-testid='lead-grade-select']", "priority": "LOW"},
+      {"component": "Setup > Grades & sections", "issue": "The grade and section forms both use data-testid='cfg-name-input', so the testid is duplicated. Prefix it with the kind.", "selector": "[data-testid='cfg-name-input']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Lead form, Leave dialog, Attendance date, Exam date", "issues": ["Native browser date pickers (input type=date, mm/dd/yyyy) instead of the shadcn Calendar/Popover"]},
+      {"screen": "Biglyp Ops go-live", "issues": ["The override reason is collected with window.prompt. Use a shadcn Dialog with a textarea."]},
+      {"screen": "Applicant detail header", "issues": ["Shows 'DOB 2013-05-05 · · Source' with a double separator when gender is empty"]},
+      {"screen": "Biglyp Ops tenant card", "issues": ["The Apex card shows 'Coaching Institute · None · Kota' because board None is rendered as text"]},
+      {"screen": "Attendance page", "issues": ["Opening Attendance from the nav shows an empty 'Select section'. For a teacher, default to their class-teacher section."]},
+      {"screen": "Login", "issues": ["A deactivated user sees the generic 'Invalid email or password'. Consider an 'Account deactivated' message."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_biglyp_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix the login lockout key: use the email, or X-Forwarded-For first IP + email. Reset the count when the lock expires.",
+    "Apply re.escape to every user-supplied $regex (lead duplicate check, leads q, students q) to stop the 500.",
+    "Filter Family dashboard notifications by the selected child.",
+    "Decide whether subject teachers may mark attendance and approve leaves, or only class teachers, and enforce it.",
+    "Validate tenant status values and config create payloads.",
+    "Replace native date inputs with the shadcn Calendar, and window.prompt with a Dialog.",
+    "Handle the config loading race in the new-enquiry dialog."
+  ],
+  "critical_code_review_comments": [
+    "core._user_from_request: if an access_token cookie exists but has expired, the Bearer header is never checked. The fallback logic is convoluted; simplify it.",
+    "Ref and admission-number generation via count_documents+1 is not concurrency-safe. Use findOneAndUpdate counters.",
+    "N+1 queries: attendance_stats runs once per student in summary, alerts, _context and get_student; compute_card runs one find_one per student x subject x exam. This will be slow for real school sizes. Use aggregation pipelines.",
+    "The AI query _context dumps every student's data into the prompt. Token size grows without limit as students increase.",
+    "PATCH endpoints accept raw dict bodies (students, leads, users, report-cards, config). Use Pydantic models for type validation, e.g. test_score as a string or a negative number."
+  ],
+  "updated_files": ["/app/backend/tests/test_biglyp_api.py"],
+  "success_rate": {"backend": "93% (27/28 pytest + 2 bugs from extra probes)", "frontend": "~95% (all requested flows work; 1 medium and several minor UI issues)"},
+  "test_credentials": "From /app/memory/test_credentials.md. All of them work.",
+  "seed_data_creation": "None kept. All TEST_ leads, students, users, tenants, sections, years and leaves were removed, plus 10-A current-year report cards, today's 10-A attendance and the related notifications. Greenfield motto restored to 'Learn. Lead. Leap.'",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the regression suite with: cd /app/backend && python -m pytest tests/test_biglyp_api.py -n 0 -v. Use serial mode: the session-scoped cleanup fixture is not xdist-safe. Grade names are 'Class 8/9/10'; 10-A section id 36ac98685a5f, 9-A c4471e711cc2; Aarav stu_abb77187c912, Myra stu_5d567ba0b979. Server date is 2026-10-20. The suite generates and publishes Aarav's 10-A 2026-27 card and its cleanup deletes all 10-A current-year cards. Every teacher is assigned to all sections for their subject, so unassigned-section tests need a newly created section. The lockout test is expected to fail until the X-Forwarded-For fix.",
+  "rca of the issue": "Lockout: routes/auth.py line 32 uses request.client.host. Behind the k8s ingress this is the proxy pod IP, and it varies between requests, so the failed-attempt counter is split across several db.login_attempts docs ('10.66.5.130:email' count 5 and '10.66.0.11:email' count 2 seen) and 429 is rarely reached. Regex 500: routes/admissions.py line 71 builds f'^{student_name}$' without escaping. Reproduce with POST /api/admissions/leads with student_name 'TEST_(bad' -> 500, pymongo OperationFailure 51091."
+}

@@ -1,0 +1,43 @@
+# BiglypEnroll ERP — PRD
+
+## Original problem statement
+"sharing you the prompt for biglyp ERP prompt , make the robust web platform and web app" — with attached spec `BiglypEnroll_ERP_Prompt.md` (AI-powered multi-tenant Education Institute Management ERP by Biglyp / 360EDFIN Technologies; 30 sections covering tenancy, onboarding, admissions, SIS, fees, academics, attendance, portals, analytics, career, alumni, coaching, higher-ed, security, integrations, acceptance tests). Later: "for colour/ web design, take inspiration from http://biglyp.com".
+
+## User choices
+- V1 modules: Institution setup, students & admissions; Attendance & leave; Exams, marks & report cards; Parent, student & teacher portals
+- Fee module excluded (client has its own; integrate later)
+- Login: Emergent Google sign-in + email/password
+- AI: Claude Opus 4.6 (Emergent LLM key)
+- SMS/email notifications: logged in-app only (not sent)
+- Design: biglyp.com palette (navy #1e1b4b, indigo #4f46e5, yellow highlight), Plus Jakarta Sans + Outfit
+
+## Architecture
+- FastAPI (`/app/backend`): core.py (auth helpers, Principal, PERMS RBAC, tenant-scoped Repo, student visibility scopes, audit, notify), ai.py (Claude streaming), routes/{auth, platform, config, admissions, students, attendance, exams, dashboard}.py, seed.py (demo tenants)
+- MongoDB collections: tenants, users, user_sessions, login_attempts, counters, campuses, academic_years, grades, sections, subjects, assignments, leads, students, attendance, leaves, exams, marks, report_cards, notifications, audit_logs
+- React (`/app/frontend`): SWR data hooks (lib/api.js), AuthContext, AppShell with role-based nav, pages per module
+- Auth: JWT access/refresh httpOnly cookies (password) or Emergent session_token (Google); Google only for pre-registered emails. Roles composable per user; platform_role super_admin separate from tenant roles
+
+## Personas
+Biglyp Ops super admin · Institution admin · Principal · Admission staff · Teacher / class teacher · Parent (multi-child) · Student
+
+## Implemented (2026-10-20)
+- Landing page + unified login with role routing
+- Biglyp Ops: tenant list, onboarding, KYC verify, go-live checklist with override reason
+- Institution setup: profile, threshold, campuses, academic years, grades, sections, subjects, teacher mapping
+- Admissions: kanban pipeline with SLA delay, enquiry form, duplicate detection, applicant 360 (docs, timeline, scores/composite, remarks, comms, siblings), AI lead score, waitlist auto-offer on withdrawal, enrolment → student ID, section, parent account, onboarding checklist, seat matrix
+- SIS: student list, 360 profile (timeline, onboarding, personal w/ restricted medical, year-wise history + monthly attendance, previous-school records with source/verification, comms trail), transfer certificate, bulk promotion (promoted/compartment/detained, history preserved)
+- Attendance: class-teacher marking grid, leave auto-applied, absent/late parent alerts (logged), YTD summary, chronic absentee alerts
+- Leave: parent apply, class teacher/admin approve/reject → attendance "Leave"
+- Exams: create, lock/unlock, marks entry per assigned subject with validation
+- Report cards: CBSE/ICSE generation (weighted %, grades, CGPA, rank, attendance), AI remark (Claude), publish → parent portal, printable sheet, missing-marks warning
+- Dashboards: admin (stats, trend, funnel, results, AI NL query streaming), teacher, parent/student (child selector, attendance strip, report cards, leaves, notifications)
+- Users & roles, notifications log, audit trail
+- Security fixes after test round 1: lockout keyed by email, regex escaping, class-teacher-only attendance/leave, status enum, config validation, atomic counters
+
+## Backlog
+- P0: Fee module integration with client's existing system; real SMS/email/WhatsApp sending
+- P1: Timetable & substitutions, homework/assignments, Principal's desk, bulk CSV import, custom form builder, admission workflow builder, period-wise attendance, document upload (object storage) + AI document verification
+- P2: Health records, activities/achievements/Hall of Fame, library, transport/hostel, career guidance, alumni, coaching batches/test series, college credits/placements, custom report builder, MFA, PWA
+
+## Next tasks
+- Decide fee integration contract; add messaging provider; timetable module

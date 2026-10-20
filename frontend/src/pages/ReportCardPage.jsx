@@ -49,6 +49,7 @@ function Sheet({ c }) {
           <div key={l} className="border border-slate-400 p-2 text-center"><div className="text-[10px] uppercase text-slate-500">{l}</div><div className="font-display text-lg font-extrabold">{v}</div></div>
         ))}
       </div>
+      {c.incomplete_subjects?.length > 0 && <div className="no-print mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" data-testid="rc-incomplete-warning">Marks missing for: {c.incomplete_subjects.join(", ")} — percentages use only the exams entered so far.</div>}
       <div className="mt-4 border border-slate-400 p-3 text-sm"><div className="mb-1 text-[10px] font-bold uppercase text-slate-500">Class teacher's remarks</div>{c.ai_remark || c.teacher_remark || "—"}</div>
       {!icse && <div className="mt-3 text-[10px] text-slate-500">Grading: A1 91-100 · A2 81-90 · B1 71-80 · B2 61-70 · C1 51-60 · C2 41-50 · D 33-40 · E below 33 (needs improvement)</div>}
       <div className="mt-10 flex justify-between text-xs"><span>Class teacher: {c.class_teacher}</span><span>Parent</span><span>Principal</span></div>

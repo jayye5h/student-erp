@@ -10,13 +10,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-function FieldInput({ f, value, onChange, cfg }) {
-  if (f.type === "bool") return <Switch data-testid={`cfg-${f.key}-input`} checked={!!value} onCheckedChange={onChange} />;
+function FieldInput({ f, value, onChange, cfg, kind }) {
+  const tid = `cfg-${kind}-${f.key}-input`;
+  if (f.type === "bool") return <Switch data-testid={tid} checked={!!value} onCheckedChange={onChange} />;
   if (f.type === "select") {
     const opts = f.options(cfg);
     return (
       <Select value={value || ""} onValueChange={onChange}>
-        <SelectTrigger data-testid={`cfg-${f.key}-input`}><SelectValue placeholder="Select" /></SelectTrigger>
+        <SelectTrigger data-testid={tid}><SelectValue placeholder="Select" /></SelectTrigger>
         <SelectContent>{opts.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
       </Select>
     );
@@ -32,7 +33,7 @@ function FieldInput({ f, value, onChange, cfg }) {
       </div>
     );
   }
-  return <Input data-testid={`cfg-${f.key}-input`} type={f.type || "text"} value={value ?? ""} onChange={(e) => onChange(f.type === "number" ? Number(e.target.value) : e.target.value)} />;
+  return <Input data-testid={tid} type={f.type || "text"} value={value ?? ""} onChange={(e) => onChange(f.type === "number" ? Number(e.target.value) : e.target.value)} />;
 }
 
 function ConfigList({ kind, title, fields, render, cfg, reload }) {
@@ -59,7 +60,7 @@ function ConfigList({ kind, title, fields, render, cfg, reload }) {
   return (
     <Panel title={title} testid={`cfg-panel-${kind}`}>
       <div className="mb-5 grid items-end gap-3 rounded-xl bg-indigo-50/40 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        {fields.map((f) => <Field key={f.key} label={f.label}><FieldInput f={f} cfg={cfg} value={draft[f.key]} onChange={(v) => setDraft({ ...draft, [f.key]: v })} /></Field>)}
+        {fields.map((f) => <Field key={f.key} label={f.label}><FieldInput f={f} kind={kind} cfg={cfg} value={draft[f.key]} onChange={(v) => setDraft({ ...draft, [f.key]: v })} /></Field>)}
         <Button data-testid={`cfg-add-${kind}-btn`} onClick={add} className="bg-indigo-600"><Plus className="mr-1 h-4 w-4" /> Add</Button>
       </div>
       {cfg[kind].length === 0 ? <Empty /> : (

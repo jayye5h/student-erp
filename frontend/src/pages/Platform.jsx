@@ -76,7 +76,7 @@ function TenantCard({ t, reload }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 font-display text-lg font-bold text-[#1e1b4b]"><Building2 className="h-4 w-4 text-indigo-500" /> {t.name}</div>
-          <div className="text-xs text-slate-500">{t.type} · {t.board} · {t.city} · {t.code} · since {fmtDate(t.created_at)}</div>
+          <div className="text-xs text-slate-500">{[t.type, t.board !== "None" && t.board, t.city, t.code].filter(Boolean).join(" · ")} · since {fmtDate(t.created_at)}</div>
         </div>
         <div className="flex gap-2"><StatusPill status={t.status} testid={`tenant-status-${t.id}`} /><StatusPill status={`KYC: ${t.kyc_status}`} /></div>
       </div>

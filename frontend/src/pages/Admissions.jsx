@@ -31,7 +31,7 @@ function NewLead({ sources, onDone }) {
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button data-testid="new-lead-btn" className="rounded-xl bg-indigo-600"><Plus className="mr-2 h-4 w-4" /> New enquiry</Button></DialogTrigger>
+      <DialogTrigger asChild><Button data-testid="new-lead-btn" disabled={!cfg} className="rounded-xl bg-indigo-600"><Plus className="mr-2 h-4 w-4" /> New enquiry</Button></DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader><DialogTitle>New admission enquiry</DialogTitle></DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">

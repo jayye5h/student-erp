@@ -29,12 +29,17 @@ async def user_payload(uid):
 @router.post("/login")
 async def login(body: LoginIn, request: Request, response: Response):
     email = body.email.strip().lower()
-    ident = f"{request.client.host if request.client else 'x'}:{email}"
+    ident = f"login:{email}"
     att = await db.login_attempts.find_one({"identifier": ident}, {"_id": 0})
-    if att and att.get("count", 0) >= 5 and att.get("locked_until") and att["locked_until"] > now_iso():
-        raise HTTPException(429, "Too many failed attempts. Try again in 15 minutes.")
+    if att and att.get("locked_until"):
+        if att["locked_until"] > now_iso():
+            raise HTTPException(429, "Too many failed attempts. Try again in 15 minutes.")
+        await db.login_attempts.delete_one({"identifier": ident})
+        att = None
     u = await db.users.find_one({"email": email}, {"_id": 0})
-    if not u or not u.get("password_hash") or not verify_password(body.password, u["password_hash"]) or u.get("active") is False:
+    if u and u.get("active") is False and u.get("password_hash") and verify_password(body.password, u["password_hash"]):
+        raise HTTPException(403, "This account has been deactivated. Contact your administrator.")
+    if not u or not u.get("password_hash") or not verify_password(body.password, u["password_hash"]):
         cnt = (att or {}).get("count", 0) + 1
         upd = {"count": cnt}
         if cnt >= 5:

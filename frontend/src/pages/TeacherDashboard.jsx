@@ -32,7 +32,7 @@ export default function TeacherDashboard() {
                       <div className="text-xs text-slate-500">{s.students} students · {s.marked_today ? "Marked" : "Not marked yet"}</div>
                     </div>
                   </div>
-                  <Link to={`/app/attendance?section=${s.id}`}><Button size="sm" variant={s.marked_today ? "outline" : "default"} className="rounded-lg" data-testid={`mark-attendance-${s.id}`}>{s.marked_today ? "Review" : "Mark now"}</Button></Link>
+                  {s.is_class_teacher ? <Link to={`/app/attendance?section=${s.id}`}><Button size="sm" variant={s.marked_today ? "outline" : "default"} className="rounded-lg" data-testid={`mark-attendance-${s.id}`}>{s.marked_today ? "Review" : "Mark now"}</Button></Link> : <span className="text-xs text-slate-400">Subject teacher</span>}
                 </div>
               ))}
             </div>

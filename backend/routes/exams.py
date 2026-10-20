@@ -119,7 +119,7 @@ async def save_marks(eid: str, body: MarksIn, p: Principal = Depends(require("ma
 async def compute_card(r, s, ay, exams, subjects, fmt):
     rows, tot_pct = [], []
     for sub in subjects:
-        exam_rows, num, den = [], 0.0, 0.0
+        exam_rows, num, den, missing = [], 0.0, 0.0, 0
         for ex in exams:
             m = await r.find_one("marks", {"exam_id": ex["id"], "subject_id": sub["id"], "student_id": s["id"]})
             val = m.get("marks") if m else None
@@ -127,10 +127,12 @@ async def compute_card(r, s, ay, exams, subjects, fmt):
             if m and (val is not None or m.get("absent")):
                 num += (val or 0) / ex["max_marks"] * ex["weightage"]
                 den += ex["weightage"]
+            else:
+                missing += 1
         pct = round(100 * num / den, 1) if den else None
         g, gp = cbse_grade(pct) if pct is not None else ("-", 0)
         rows.append({"subject": sub["name"], "subject_id": sub["id"], "exams": exam_rows, "percentage": pct, "grade": g, "grade_point": gp,
-                     "result": "-" if pct is None else ("Pass" if pct >= (33 if fmt == "CBSE" else 35) else "Fail")})
+                     "result": "-" if pct is None else ("Pass" if pct >= (33 if fmt == "CBSE" else 35) else "Fail"), "incomplete": missing > 0})
         if pct is not None:
             tot_pct.append(pct)
     overall = round(sum(tot_pct) / len(tot_pct), 1) if tot_pct else None
@@ -139,7 +141,7 @@ async def compute_card(r, s, ay, exams, subjects, fmt):
     return {"subjects": rows, "overall": {"percentage": overall, "grade": og,
                                          "cgpa": round(sum(x["grade_point"] for x in rows) / len(rows), 1) if rows else None,
                                          "result": "Pass" if rows and all(x["result"] != "Fail" for x in rows) else ("Fail" if rows else "-")},
-            "attendance": att}
+            "attendance": att, "incomplete_subjects": [x["subject"] for x in rows if x["incomplete"]]}
 
 
 @router.post("/report-cards/generate")

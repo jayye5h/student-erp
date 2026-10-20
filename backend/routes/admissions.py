@@ -1,7 +1,9 @@
+import re
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Optional
-from core import require, Principal, Repo, audit, notify, clean, new_id, now_iso, today_str, db
+from core import require, Principal, Repo, audit, notify, clean, new_id, now_iso, today_str, next_seq, now, db
 import ai
 
 router = APIRouter(prefix="/admissions", tags=["admissions"])
@@ -61,6 +63,7 @@ async def list_leads(stage: Optional[str] = None, q: Optional[str] = None, p: Pr
     if stage:
         f["stage"] = stage
     if q:
+        q = re.escape(q)
         f["$or"] = [{"student_name": {"$regex": q, "$options": "i"}}, {"parent_mobile": {"$regex": q}}, {"ref": {"$regex": q, "$options": "i"}}]
     return await Repo(p).find("leads", f, sort=[("created_at", -1)])
 
@@ -68,13 +71,13 @@ async def list_leads(stage: Optional[str] = None, q: Optional[str] = None, p: Pr
 @router.post("/leads")
 async def create_lead(body: LeadIn, p: Principal = Depends(A)):
     r = Repo(p)
-    dup = await r.find_one("leads", {"student_name": {"$regex": f"^{body.student_name.strip()}$", "$options": "i"},
+    dup = await r.find_one("leads", {"student_name": {"$regex": f"^{re.escape(body.student_name.strip())}$", "$options": "i"},
                                      "dob": body.dob, "parent_mobile": body.parent_mobile.strip()})
     if dup:
         raise HTTPException(409, f"Duplicate application detected: {dup['ref']} ({dup['student_name']}, stage {dup['stage']})")
     if body.source not in SOURCES:
         raise HTTPException(400, "Unknown lead source")
-    n = await r.count("leads") + 1
+    n = await next_seq(r, "lead_ref", "leads")
     doc = body.model_dump()
     doc.update({"ref": f"APP-{today_str()[:4]}-{n:04d}", "stage": "Enquiry",
                 "stage_history": [{"stage": "Enquiry", "at": now_iso(), "by": p.name, "note": "Lead created"}],
@@ -157,7 +160,10 @@ async def ai_score(lid: str, p: Principal = Depends(A)):
     lead = await r.get("leads", lid)
     docs_done = sum(1 for d in lead.get("documents", []) if d["status"] in ("Submitted", "Verified"))
     facts = {k: lead.get(k) for k in ("source", "stage", "test_score", "interview_score", "previous_school", "parent_email", "gender")}
-    facts.update({"documents_submitted": f"{docs_done}/{len(lead.get('documents', []))}", "days_in_pipeline": len(lead.get("stage_history", [])),
+    first = lead.get("stage_history", [{}])[0].get("at") or lead["created_at"]
+    days = (now() - datetime.fromisoformat(first)).days
+    facts.update({"documents_submitted": f"{docs_done}/{len(lead.get('documents', []))}", "days_in_pipeline": days,
+                  "stages_completed": len(lead.get("stage_history", [])),
                   "has_sibling_in_school": bool(await r.count("students", {"parent_mobile": lead["parent_mobile"]}))})
     text = await ai.complete(
         "You are an admissions analyst for an Indian school ERP. Score how likely this lead converts to enrolment, 0-100. "
@@ -190,7 +196,7 @@ async def enrol(lid: str, body: EnrolIn, p: Principal = Depends(A)):
     if not chosen:
         raise HTTPException(400, "No seat available in this grade")
     year = ay["name"][:4]
-    n = await r.count("students") + 1
+    n = await next_seq(r, "admission_no", "students")
     tenant = await db.tenants.find_one({"id": p.tenant_id}, {"_id": 0})
     adm = f"{tenant.get('code', 'ADM')}/{year}/{n:04d}"
     parent_ids = []

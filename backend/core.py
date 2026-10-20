@@ -231,6 +231,21 @@ async def teacher_section_ids(r: Repo, p: Principal):
     return list(ids)
 
 
+async def class_section_ids(r: Repo, p: Principal):
+    return [s["id"] for s in await r.find("sections", {"class_teacher_id": p.user_id})]
+
+
+async def next_seq(r: Repo, key, coll):
+    cid = f"{r.t}:{key}"
+    if not await db.counters.find_one({"_id": cid}):
+        try:
+            await db.counters.insert_one({"_id": cid, "n": await r.count(coll)})
+        except Exception:
+            pass
+    doc = await db.counters.find_one_and_update({"_id": cid}, {"$inc": {"n": 1}}, return_document=True)
+    return doc["n"]
+
+
 async def student_scope(r: Repo, p: Principal):
     if p.is_office:
         return {}
@@ -253,9 +268,10 @@ async def visible_student(r: Repo, p: Principal, sid):
 
 
 async def can_manage_section(r: Repo, p: Principal, section_id):
+    """Attendance, leave and remarks: admins/principal or the section's class teacher."""
     if p.has("institution_admin", "principal"):
         return True
-    return section_id in await teacher_section_ids(r, p)
+    return section_id in await class_section_ids(r, p)
 
 
 async def audit(p: Principal, action, entity, entity_id="", detail=""):

@@ -90,11 +90,15 @@ export default function Attendance() {
   const { data: tdash } = useApi(has("teacher") && !has("institution_admin", "principal") ? "/dashboard/teacher" : null);
   const [section, setSection] = useState(params.get("section") || "");
   const [date, setDate] = useState(today());
+  const classSecs = tdash ? tdash.sections.filter((s) => s.is_class_teacher).map((s) => s.id) : null;
+  useEffect(() => {
+    if (!section && classSecs?.length) setSection(classSecs[0]);
+  }, [classSecs, section]);
   if (!cfg) return <Loader />;
-  const allowed = tdash ? tdash.sections.map((s) => s.id) : sortedSections.map((s) => s.id);
+  const allowed = classSecs || sortedSections.map((s) => s.id);
   return (
     <div>
-      <PageHeader eyebrow="Attendance" title="Daily attendance" subtitle="Absent and late marks log an SMS + in-app alert to the parent. Approved leave is applied automatically."
+      <PageHeader eyebrow="Attendance" title="Daily attendance" subtitle="Class teachers mark their own section. Absent and late marks log an SMS + in-app alert to the parent. Approved leave is applied automatically."
         actions={<>
           <Select value={section} onValueChange={setSection}><SelectTrigger data-testid="attendance-section-select" className="h-10 w-48 rounded-xl bg-white"><SelectValue placeholder="Select section" /></SelectTrigger>
             <SelectContent>{allowed.map((id) => <SelectItem key={id} value={id}>{sectionLabel(id)}</SelectItem>)}</SelectContent></Select>

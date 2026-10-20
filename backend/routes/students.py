@@ -1,3 +1,4 @@
+import re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Optional
@@ -45,6 +46,7 @@ async def list_students(section_id: Optional[str] = None, grade_id: Optional[str
     if status:
         f["$and"].append({"status": status})
     if q:
+        q = re.escape(q)
         f["$and"].append({"$or": [{"name": {"$regex": q, "$options": "i"}}, {"admission_no": {"$regex": q, "$options": "i"}}]})
     rows = await r.find("students", f, sort=[("current.roll_no", 1)],
                         proj={"id": 1, "name": 1, "admission_no": 1, "current": 1, "status": 1, "gender": 1, "parent_name": 1, "parent_mobile": 1, "promotion_flag": 1})
@@ -164,6 +166,9 @@ async def promote(body: PromoteIn, p: Principal = Depends(require("students:mana
             result["skipped"].append(s["name"])
             continue
         rc = await r.find_one("report_cards", {"student_id": s["id"], "academic_year_id": s["current"]["academic_year_id"]})
+        if not rc:
+            result["skipped"].append(f"{s['name']} (no report card)")
+            continue
         failed = [x["subject"] for x in (rc or {}).get("subjects", []) if x["grade"] == "E"]
         att = (await attendance_stats(r, s["id"], s["current"]["academic_year_id"]))["percentage"]
         enr = list(s.get("enrolments", []))
