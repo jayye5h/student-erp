@@ -71,7 +71,7 @@ function ChildView({ c, isParent, reload }) {
         </div>
       </Panel>
       <MonthlyAttendance c={c} />
-      <OnlineClassesPanel />
+      <OnlineClassesPanel sectionId={c.section_id} />
       <MessagesPanel />
       <div className="lg:col-span-2"><ActivitiesPanel sid={c.id} key={`a-${c.id}`} /></div>
       <HealthPanel sid={c.id} key={`h-${c.id}`} />

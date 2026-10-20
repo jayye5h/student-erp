@@ -36,7 +36,7 @@ function Queue() {
   const act = async (a, action, hall_of_fame = false) => {
     try {
       await api.post(`/achievements/${a.id}/action`, { action, hall_of_fame });
-      toast.success(`Achievement ${action === "reject" ? "rejected" : action + "d"}`);
+      toast.success(`Achievement ${{ reject: "rejected", verify: "verified", approve: "approved", publish: "published" }[action] || action}`);
       mutate();
     } catch (e) {
       toast.error(errMsg(e));

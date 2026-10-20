@@ -77,7 +77,7 @@ PERMS = {
     "principal": {"admissions:manage", "students:manage", "students:read", "attendance:mark", "attendance:read",
                   "leave:approve", "exams:manage", "marks:enter", "reportcards:manage", "reportcards:view",
                   "logs:read", "ai:query", "dashboard:admin", "timetable:manage", "timetable:view", "health:manage", "messages:publish"},
-    "health_officer": {"students:read", "health:manage", "timetable:view"},
+    "health_officer": {"students:read", "health:manage", "timetable:view", "attendance:read"},
     "admission_staff": {"admissions:manage", "students:read", "dashboard:admin", "timetable:view"},
     "teacher": {"students:read", "attendance:mark", "attendance:read", "leave:approve", "marks:enter",
                 "reportcards:view", "reportcards:remark", "dashboard:teacher", "timetable:view"},

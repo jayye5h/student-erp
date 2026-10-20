@@ -50,3 +50,12 @@ Biglyp Ops super admin · Institution admin · Principal · Admission staff · T
 
 ## Next tasks
 - Decide fee integration contract; add messaging provider; timetable module
+
+## 2026-10-20 — 44-point audit follow-up fixes
+- Enrolment roll no = highest roll in section + 1 (no duplicates); re-admission closes the old active enrolment
+- Period-wise attendance has its own section picker (teachers can mark subject sections they teach)
+- Family dashboard online classes filtered to the child's section
+- Health officer: lands on Students, can read attendance; period summary shows a friendly message on errors
+- Online-class recording links must be https://
+- Still open: configurable admission form (#2), coaching/college modes (#35-37); fees excluded by user
+

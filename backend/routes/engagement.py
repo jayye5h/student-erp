@@ -165,7 +165,7 @@ async def achievement_action(aid: str, body: AchActionIn, p: Principal = Depends
     r = Repo(p)
     a = await r.get("achievements", aid)
     if body.action == "reject":
-        allowed = p.has("institution_admin", "principal") or (body.action and a["section_id"] in await class_section_ids(r, p))
+        allowed = p.has("institution_admin", "principal") or a["section_id"] in await class_section_ids(r, p)
         if not allowed or a["status"] == "Published":
             raise HTTPException(403, "Not allowed")
         new = "Rejected"
@@ -249,6 +249,8 @@ async def update_online(cid: str, body: dict, p: Principal = Depends(current_pri
     if not (p.has("institution_admin", "principal") or c["teacher_id"] == p.user_id):
         raise HTTPException(403, "Not allowed")
     upd = {k: body[k] for k in ("recording_url", "recording_status") if k in body}
+    if upd.get("recording_url") and not str(upd["recording_url"]).startswith("https://"):
+        raise HTTPException(400, "Recording link must start with https://")
     if upd.get("recording_status") and upd["recording_status"] not in ("Not available", "Processing", "Available"):
         raise HTTPException(400, "Invalid recording status")
     await r.update("online_classes", {"id": cid}, upd)

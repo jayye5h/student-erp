@@ -210,7 +210,9 @@ async def enrol(lid: str, body: EnrolIn, p: Principal = Depends(A)):
     for s in sections:
         filled = await r.count("students", {"current.section_id": s["id"], "status": "Active"})
         if filled < int(s.get("capacity") or 40):
-            chosen, roll = s, filled + 1
+            chosen = s
+            last = await r.find("students", {"current.section_id": s["id"]}, sort=[("current.roll_no", -1)], limit=1)
+            roll = (last[0]["current"].get("roll_no") or 0) + 1 if last else 1
             break
     if not chosen:
         raise HTTPException(400, "No seat available in this grade")
@@ -218,7 +220,8 @@ async def enrol(lid: str, body: EnrolIn, p: Principal = Depends(A)):
     if lead.get("readmission_student_id"):
         s = await r.get("students", lead["readmission_student_id"])
         enr = {"academic_year_id": ay["id"], "academic_year": ay["name"], "grade_id": lead["grade_id"], "section_id": chosen["id"], "roll_no": roll, "status": "Active"}
-        await r.update("students", {"id": s["id"]}, {"status": "Active", "current": enr, "readmitted_on": today_str()}, push={"enrolments": {**enr, "note": "Re-admission"}})
+        old_enr = [{**e, "status": "Left"} if e.get("status") == "Active" else e for e in s.get("enrolments", [])]
+        await r.update("students", {"id": s["id"]}, {"status": "Active", "current": enr, "readmitted_on": today_str(), "enrolments": old_enr + [{**enr, "note": "Re-admission"}]})
         await r.update("leads", {"id": lid}, {"stage": "Enrolled", "student_id": s["id"]}, push={"stage_history": {"stage": "Enrolled", "at": now_iso(), "by": p.name, "note": f"Re-admitted {s['admission_no']}"}})
         await notify(p.tenant_id, "admission.readmitted", f"Dear Parent, {s['name']} is re-admitted with the same admission no. {s['admission_no']}. Regards [SCHOOL_CODE]", student=s, channels=("sms", "in_app"))
         await audit(p, "admission.readmit.enrol", "student", s["id"], s["admission_no"])

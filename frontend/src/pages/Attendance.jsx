@@ -83,8 +83,9 @@ function Summary({ section }) {
   );
 }
 
-function PeriodWise({ section, date }) {
+function PeriodWise({ section: classSection, date, sections, label }) {
   const { data: st } = useApi("/timetable/structure");
+  const [section, setSection] = useState(classSection || "");
   const [pid, setPid] = useState("");
   const { data, mutate, error } = useApi(section && pid ? `/timetable/period-attendance?section_id=${section}&date=${date}&period_id=${pid}` : null, { shouldRetryOnError: false });
   const [m, setM] = useState({});
@@ -102,8 +103,11 @@ function PeriodWise({ section, date }) {
   };
   return (
     <Panel title="Period-wise attendance" testid="period-attendance" action={st && (
+      <div className="flex gap-1">
+      <Select value={section} onValueChange={setSection}><SelectTrigger className="h-8 w-28 text-xs" data-testid="pa-section-select"><SelectValue placeholder="Section" /></SelectTrigger>
+        <SelectContent>{sections.map((id) => <SelectItem key={id} value={id}>{label(id)}</SelectItem>)}</SelectContent></Select>
       <Select value={pid} onValueChange={setPid}><SelectTrigger className="h-8 w-44 text-xs" data-testid="pa-period-select"><SelectValue placeholder="Choose period" /></SelectTrigger>
-        <SelectContent>{st.periods.filter((x) => x.type === "class").map((x) => <SelectItem key={x.id} value={x.id}>{x.name} · {x.start}</SelectItem>)}</SelectContent></Select>)}>
+        <SelectContent>{st.periods.filter((x) => x.type === "class").map((x) => <SelectItem key={x.id} value={x.id}>{x.name} · {x.start}</SelectItem>)}</SelectContent></Select></div>)}>
       {!section || !pid ? <Empty text="Choose a section and period" /> : error ? <Empty text={errMsg(error)} /> : !data ? <Loader /> : (
         <>
           <div className="mb-2 text-xs text-slate-500">Subject: <b>{data.subject || "—"}</b></div>
@@ -143,7 +147,7 @@ export default function Attendance() {
         </>} />
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3"><Sheet section={section} date={date} key={`${section}-${date}-${user.user_id}`} /></div>
-        <div className="lg:col-span-2 space-y-6"><Summary section={section} /><PeriodWise section={section} date={date} key={`pw-${section}-${date}`} /></div>
+        <div className="lg:col-span-2 space-y-6"><Summary section={section} /><PeriodWise section={section} date={date} sections={tdash ? tdash.sections.map((s) => s.id) : sortedSections.map((s) => s.id)} label={sectionLabel} key={`pw-${section}-${date}`} /></div>
       </div>
     </div>
   );

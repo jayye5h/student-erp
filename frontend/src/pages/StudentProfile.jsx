@@ -7,10 +7,10 @@ import { HealthPanel, ActivitiesPanel } from "@/components/StudentExtras";
 import { useNavigate } from "react-router-dom";
 
 function PeriodSummary({ sid }) {
-  const { data } = useApi(`/timetable/period-attendance/student/${sid}`);
+  const { data, error } = useApi(`/timetable/period-attendance/student/${sid}`, { shouldRetryOnError: false });
   return (
     <Panel title="Period-wise attendance by subject" testid="period-summary">
-      {!data ? <Loader /> : data.length === 0 ? <Empty text="No period-wise attendance yet" /> : (
+      {error ? <Empty text="Not available for your role" /> : !data ? <Loader /> : data.length === 0 ? <Empty text="No period-wise attendance yet" /> : (
         <table className="w-full text-xs"><thead><tr className="text-left text-slate-500"><th className="py-1">Subject</th><th>Present</th><th>Late</th><th>Absent</th><th className="text-right">%</th></tr></thead>
           <tbody>{data.map((o) => <tr key={o.subject} className="border-t border-indigo-50"><td className="py-1">{o.subject}</td><td>{o.Present}</td><td>{o.Late}</td><td className="text-rose-600">{o.Absent}</td><td className="text-right font-bold">{o.percentage ?? "—"}</td></tr>)}</tbody></table>
       )}

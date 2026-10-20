@@ -124,7 +124,7 @@ export function ActivitiesPanel({ sid, canRecord }) {
   );
 }
 
-export function OnlineClassesPanel({ limit = 5 }) {
+export function OnlineClassesPanel({ limit = 5, sectionId }) {
   const { data, mutate } = useApi("/online-classes");
   const join = async (c) => {
     try {
@@ -136,7 +136,7 @@ export function OnlineClassesPanel({ limit = 5 }) {
     }
   };
   const now = new Date().toISOString().slice(0, 16);
-  const rows = (data || []).filter((c) => c.start_at >= now.slice(0, 10)).sort((a, b) => a.start_at.localeCompare(b.start_at)).slice(0, limit);
+  const rows = (data || []).filter((c) => c.start_at >= now.slice(0, 10) && (!sectionId || c.section_id === sectionId)).sort((a, b) => a.start_at.localeCompare(b.start_at)).slice(0, limit);
   return (
     <Panel testid="online-classes-panel" title={<span className="flex items-center gap-2"><Video className="h-4 w-4 text-sky-500" /> Online classes</span>}>
       {!data ? <Loader /> : rows.length === 0 ? <Empty text="No upcoming online classes" /> : rows.map((c) => (
