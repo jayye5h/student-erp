@@ -1,0 +1,138 @@
+{
+  "project_name": "BiglypEnroll ERP",
+  "brand": "Biglyp (360EDFIN Technologies)",
+  "app_type": "Multi-tenant Education Institute Management ERP & Marketing Platform",
+  "emotional_archetype": "ORGANIC_TRUST_AND_HIGH_PRECISION",
+  "theme_strategy": {
+    "default_mode": "light",
+    "toggle_supported": true,
+    "rationale": "Education management apps require high daytime legibility, warmth for parents/students, and crisp high-contrast density for institution admins and teachers."
+  },
+  "typography": {
+    "heading_font": "Plus Jakarta Sans, Cabinet Grotesk, sans-serif",
+    "body_font": "Outfit, system-ui, sans-serif",
+    "mono_font": "JetBrains Mono, monospace",
+    "font_pairing_archetype": "The Soft Utility & Technical Precision",
+    "hierarchy": {
+      "h1_hero": "text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight",
+      "h2_section": "text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight",
+      "h3_subsection": "text-xl sm:text-2xl font-semibold tracking-normal",
+      "h4_card": "text-lg sm:text-xl font-medium tracking-normal",
+      "body": "text-sm sm:text-base leading-relaxed text-slate-700 dark:text-slate-300",
+      "caption": "text-xs font-mono uppercase tracking-widest text-slate-500 dark:text-slate-400"
+    },
+    "forbidden_fonts": ["Inter", "Space Grotesk"]
+  },
+  "colors": {
+    "palette": {
+      "primary": {
+        "main": "#0F172A",
+        "indigo_brand": "#3B82F6",
+        "emerald_accent": "#059669",
+        "amber_lead": "#D97706",
+        "violet_ai": "#7C3AED"
+      },
+      "neutral": {
+        "bg_light": "#F8FAFC",
+        "surface_light": "#FFFFFF",
+        "border_light": "#E2E8F0",
+        "text_main": "#0F172A",
+        "text_muted": "#64748B",
+        "bg_dark": "#0B0F17",
+        "surface_dark": "#1E293B",
+        "border_dark": "#334155"
+      },
+      "status": {
+        "present": "#10B981",
+        "absent": "#EF4444",
+        "late": "#F59E0B",
+        "leave": "#6366F1",
+        "ai_badge": "#8B5CF6"
+      }
+    },
+    "contrast_rules": {
+      "normal_text_min_ratio": "4.5:1",
+      "large_text_min_ratio": "3:1",
+      "tinted_grey_rule": "Tint standard greys with slate blue (#0F172A / #F8FAFC) to maintain depth and warmth.",
+      "forbidden_colors": ["#1B93A4", "#7351B7"]
+    }
+  },
+  "layout_and_spacing": {
+    "grid_modes": {
+      "mode_a_tetris": "Used for Landing Page & Portfolio showcase (grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-6 md:gap-8)",
+      "mode_b_high_density": "Used for Dashboard & ERP Grids (grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6)"
+    },
+    "spacing_scale": "Tailwind p-4, p-6, p-8, p-12 with mandatory internal padding for container cards to prevent text collision.",
+    "container_rules": "All main section containers must have horizontal padding (px-4 sm:px-6 lg:px-8) and direct child responsiveness."
+  },
+  "surface_strategies": {
+    "header_nav": "Crystal Glassmorphism (backdrop-blur-xl bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/50 dark:border-slate-800/50 z-50 sticky top-0)",
+    "dashboard_cards": "Flat solid rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm hover:shadow-md transition-shadow duration-200",
+    "ai_query_box": "Gradient subtle ring (ring-2 ring-violet-500/20 bg-gradient-to-r from-violet-500/5 via-indigo-500/5 to-emerald-500/5 border border-violet-200 dark:border-violet-900/50)",
+    "report_card_preview": "Clean CBSE-Style Printable Container (bg-white text-slate-900 p-8 border-2 border-slate-900 shadow-xl print:shadow-none)"
+  },
+  "component_strategy": {
+    "file_extension": ".js / .jsx (React JavaScript)",
+    "shadcn_components": [
+      "Dialog / Modal",
+      "DropdownMenu",
+      "Select",
+      "Tabs",
+      "Table",
+      "Calendar / DatePicker (react-day-picker)",
+      "Badge",
+      "Avatar",
+      "Accordion",
+      "Progress",
+      "Switch",
+      "Sonner (Toast Notifications)"
+    ],
+    "custom_components": [
+      "Admissions Lead Kanban Board",
+      "Student 360 Timeline Profile",
+      "Attendance Marking Interactive Grid",
+      "CBSE Grade Sheet Report Card Generator",
+      "Claude Opus 4.6 AI Natural Language Query Console",
+      "Multi-tenant Portal Role Switcher"
+    ],
+    "charts": "Recharts / Shadcn Chart Components (Fee collection trends, attendance heatmaps, AI lead conversion funnel)"
+  },
+  "motion_and_interactions": {
+    "libraries": ["framer-motion"],
+    "micro_interactions": {
+      "button_hover": "hover:-translate-y-0.5 transition-transform duration-150 active:translate-y-0",
+      "card_hover": "hover:border-indigo-500/40 transition-colors duration-200",
+      "tab_switch": "framer-motion layoutId indicator animation"
+    },
+    "accessibility": "Respect prefers-reduced-motion and include aria-hidden on decorative icons."
+  },
+  "image_urls": {
+    "hero_students": "https://images.unsplash.com/photo-1719159381916-062fa9f435a6?crop=entropy&cs=srgb&fm=jpg&q=85",
+    "classroom_learning": "https://images.pexels.com/photos/35551059/pexels-photo-35551059.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "student_uniform": "https://images.pexels.com/photos/10638233/pexels-photo-10638233.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "studying_desk": "https://images.unsplash.com/photo-1692269725911-87697c558be1?crop=entropy&cs=srgb&fm=jpg&q=85",
+    "boys_learning": "https://images.unsplash.com/photo-1692269725827-699e04a11cdf?crop=entropy&cs=srgb&fm=jpg&q=85"
+  },
+  "testing_attributes": {
+    "rule": "All interactive buttons, inputs, links, tabs, role switches, kanban cards, and report card triggers MUST include `data-testid` attributes in kebab-case format.",
+    "examples": [
+      "data-testid=\"role-login-google-btn\"",
+      "data-testid=\"portal-switch-teacher-btn\"",
+      "data-testid=\"attendance-grid-mark-present-101\"",
+      "data-testid=\"ai-query-input-box\"",
+      "data-testid=\"generate-cbse-report-card-btn\""
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Build a unified landing page with quick role-based portal switching and instant demo logins for Super Admin, Institution Admin, Teacher, Parent, and Student.",
+    "Implement Institution Setup module (campuses, academic years, grades, sections, subjects, teacher mappings).",
+    "Implement Admissions Lead Pipeline with Kanban board, stage drag/drop, AI lead score (Claude Opus 4.6 engine visual indicator), applicant 360 view, and offer/enrollment workflow.",
+    "Implement Student 360 Profile view with academic year selector, visual timeline, past school records, and attendance history.",
+    "Implement Attendance Marking Grid (Present/Absent/Late/Leave), leave approval workflow, and chronic absentee automated alert badges.",
+    "Implement Exams setup, marks entry matrix grid, and printable CBSE-style report cards with AI remarks generated by Claude Opus 4.6.",
+    "Implement AI Natural Language Query Box ('Show me chronic absentees in Class 10-A this month') with interactive simulated AI response stream.",
+    "Implement Notification Log and System Audit Log for compliance.",
+    "Strictly follow JavaScript (.js/.jsx) React components format.",
+    "Use sonner for notifications via import from components/ui/sonner."
+  ]
+}

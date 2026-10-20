@@ -1,0 +1,78 @@
+from fastapi import APIRouter, Depends, HTTPException
+from core import require, current_principal, Principal, Repo, audit, clean, db
+
+router = APIRouter(prefix="/config", tags=["config"])
+KINDS = {
+    "campuses": ["name", "address", "phone"],
+    "academic_years": ["name", "start_date", "end_date", "is_current"],
+    "grades": ["name", "order", "band"],
+    "sections": ["grade_id", "name", "campus_id", "class_teacher_id", "capacity"],
+    "subjects": ["name", "code", "type", "grade_ids"],
+    "assignments": ["section_id", "subject_id", "teacher_id"],
+}
+TENANT_FIELDS = ["name", "legal_name", "registration_no", "type", "board", "city", "address", "phone", "email",
+                 "website", "motto", "code", "admission_no_format"]
+
+
+@router.get("/all")
+async def get_all(p: Principal = Depends(current_principal)):
+    r = Repo(p)
+    tenant = await db.tenants.find_one({"id": p.tenant_id}, {"_id": 0})
+    data = {"tenant": tenant}
+    for k in KINDS:
+        data[k] = await r.find(k, sort=[("order", 1), ("name", 1)] if k == "grades" else [("name", 1)])
+    data["teachers"] = await r.find("users", {"roles": "teacher"}, proj={"user_id": 1, "name": 1, "email": 1})
+    return data
+
+
+@router.put("/tenant")
+async def update_tenant(body: dict, p: Principal = Depends(require("config:manage"))):
+    upd = clean(body, TENANT_FIELDS)
+    if "attendance_threshold" in body:
+        upd["settings.attendance_threshold"] = int(body["attendance_threshold"])
+    await db.tenants.update_one({"id": p.tenant_id}, {"$set": upd})
+    await audit(p, "config.tenant.update", "tenant", p.tenant_id, ", ".join(upd))
+    return {"ok": True}
+
+
+def _kind(kind):
+    if kind not in KINDS:
+        raise HTTPException(404, "Unknown configuration type")
+    return KINDS[kind]
+
+
+@router.post("/{kind}")
+async def create(kind: str, body: dict, p: Principal = Depends(require("config:manage"))):
+    r = Repo(p)
+    doc = clean(body, _kind(kind))
+    if kind == "academic_years" and doc.get("is_current"):
+        await r.update_many("academic_years", {}, {"is_current": False})
+    if kind == "assignments":
+        await r.delete("assignments", {"section_id": doc.get("section_id"), "subject_id": doc.get("subject_id")})
+    out = await r.insert(kind, doc)
+    await audit(p, f"config.{kind}.create", kind, out["id"], doc.get("name", ""))
+    return out
+
+
+@router.put("/{kind}/{id_}")
+async def update(kind: str, id_: str, body: dict, p: Principal = Depends(require("config:manage"))):
+    r = Repo(p)
+    doc = clean(body, _kind(kind))
+    await r.get(kind, id_)
+    if kind == "academic_years" and doc.get("is_current"):
+        await r.update_many("academic_years", {}, {"is_current": False})
+    await r.update(kind, {"id": id_}, doc)
+    await audit(p, f"config.{kind}.update", kind, id_)
+    return await r.get(kind, id_)
+
+
+@router.delete("/{kind}/{id_}")
+async def delete(kind: str, id_: str, p: Principal = Depends(require("config:manage"))):
+    r = Repo(p)
+    _kind(kind)
+    await r.get(kind, id_)
+    if kind == "sections" and await r.count("students", {"current.section_id": id_}):
+        raise HTTPException(400, "Section has students; move them first")
+    await r.delete(kind, {"id": id_})
+    await audit(p, f"config.{kind}.delete", kind, id_)
+    return {"ok": True}

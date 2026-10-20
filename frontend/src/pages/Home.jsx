@@ -1,0 +1,14 @@
+import { Navigate } from "react-router-dom";
+import { useAuth, OFFICE } from "@/context/AuthContext";
+import AdminDashboard from "@/pages/AdminDashboard";
+import TeacherDashboard from "@/pages/TeacherDashboard";
+import FamilyDashboard from "@/pages/FamilyDashboard";
+
+export default function Home() {
+  const { user, has } = useAuth();
+  if (has(...OFFICE)) return <AdminDashboard />;
+  if (has("teacher")) return <TeacherDashboard />;
+  if (has("parent", "student")) return <FamilyDashboard />;
+  if (user.platform_role) return <Navigate to="/app/platform" replace />;
+  return <div className="text-slate-500">No role assigned. Contact your administrator.</div>;
+}

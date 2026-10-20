@@ -1,0 +1,121 @@
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import {
+  LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText,
+  Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2,
+} from "lucide-react";
+import { useAuth, OFFICE } from "@/context/AuthContext";
+import { Wordmark } from "@/components/Brand";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+const ROLE_LABEL = {
+  institution_admin: "Institution Admin", principal: "Principal", admission_staff: "Admissions",
+  teacher: "Teacher", parent: "Parent", student: "Student",
+};
+
+function buildNav(user) {
+  const r = new Set(user.roles || []);
+  const has = (...x) => x.some((y) => r.has(y));
+  const items = [];
+  if (user.platform_role) items.push({ to: "/app/platform", label: "Biglyp Ops", icon: Globe2, id: "platform" });
+  if (r.size) items.push({ to: "/app", label: "Dashboard", icon: LayoutDashboard, id: "dashboard", end: true });
+  if (has(...OFFICE)) items.push({ to: "/app/admissions", label: "Admissions", icon: UserPlus, id: "admissions" });
+  if (has(...OFFICE, "teacher")) items.push({ to: "/app/students", label: "Students", icon: Users, id: "students" });
+  if (has("institution_admin", "principal", "teacher")) {
+    items.push({ to: "/app/attendance", label: "Attendance", icon: CalendarCheck, id: "attendance" });
+    items.push({ to: "/app/leaves", label: "Leave Requests", icon: CalendarOff, id: "leaves" });
+    items.push({ to: "/app/exams", label: "Exams & Marks", icon: ClipboardList, id: "exams" });
+    items.push({ to: "/app/report-cards", label: "Report Cards", icon: FileText, id: "report-cards" });
+  } else if (has("parent")) {
+    items.push({ to: "/app/leaves", label: "Leave Requests", icon: CalendarOff, id: "leaves" });
+  }
+  if (has("institution_admin")) {
+    items.push({ to: "/app/setup", label: "Institution Setup", icon: Settings2, id: "setup" });
+    items.push({ to: "/app/users", label: "Users & Roles", icon: ShieldCheck, id: "users" });
+  }
+  if (has("institution_admin", "principal")) items.push({ to: "/app/logs", label: "Logs & Audit", icon: ScrollText, id: "logs" });
+  return items;
+}
+
+function Sidebar({ user, onNav }) {
+  const items = buildNav(user);
+  return (
+    <nav className="flex flex-1 flex-col gap-1 px-3">
+      {items.map((it) => (
+        <NavLink
+          key={it.to}
+          to={it.to}
+          end={it.end}
+          onClick={onNav}
+          data-testid={`nav-${it.id}`}
+          className={({ isActive }) =>
+            `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+              isActive ? "bg-white text-[#1e1b4b] shadow-sm" : "text-indigo-100/80 hover:bg-white/10 hover:text-white"
+            }`
+          }
+        >
+          <it.icon className="h-4 w-4" aria-hidden /> {it.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+export default function AppShell() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const doLogout = async () => {
+    await logout();
+    navigate("/login");
+  };
+  const side = (
+    <div className="flex h-full flex-col bg-[#1e1b4b] py-5">
+      <div className="mb-6 px-5"><div className="inline-flex rounded-xl bg-white px-3 py-2"><Wordmark /></div></div>
+      {user.tenant && (
+        <div className="mx-3 mb-5 rounded-xl border border-white/10 bg-white/5 px-3 py-3" data-testid="tenant-badge">
+          <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-indigo-300"><Building2 className="h-3 w-3" /> Institution</div>
+          <div className="mt-1 text-sm font-semibold text-white leading-snug">{user.tenant.name}</div>
+          <div className="text-xs text-indigo-300">{user.tenant.board} · {user.tenant.code}</div>
+        </div>
+      )}
+      <Sidebar user={user} onNav={() => setOpen(false)} />
+      <div className="mx-3 mt-4 flex items-center gap-3 rounded-xl bg-white/5 p-3">
+        <Avatar className="h-9 w-9">
+          <AvatarImage src={user.picture} />
+          <AvatarFallback className="bg-indigo-500 text-white">{user.name?.[0]}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1">
+          <div data-testid="current-user-name" className="truncate text-sm font-semibold text-white">{user.name}</div>
+          <div data-testid="current-user-roles" className="truncate text-[11px] text-indigo-300">
+            {[user.platform_role && "Super Admin", ...(user.roles || []).map((r) => ROLE_LABEL[r])].filter(Boolean).join(" · ")}
+          </div>
+        </div>
+        <button data-testid="logout-btn" onClick={doLogout} className="rounded-lg p-2 text-indigo-200 hover:bg-white/10 hover:text-white" aria-label="Log out">
+          <LogOut className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="min-h-screen bg-[#f6f7ff]">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">{side}</aside>
+      {open && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-72">{side}</div>
+        </div>
+      )}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-indigo-100 bg-white/80 px-4 backdrop-blur-xl lg:hidden">
+        <button data-testid="mobile-menu-btn" onClick={() => setOpen(true)} aria-label="Open menu">{open ? <X /> : <Menu />}</button>
+        <Wordmark />
+        <span className="w-6" />
+      </header>
+      <main className="lg:pl-64">
+        <div className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-10">
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,51 @@
+from dotenv import load_dotenv
+from pathlib import Path
+
+load_dotenv(Path(__file__).parent / ".env")
+
+import os
+import logging
+from fastapi import FastAPI, APIRouter
+from starlette.middleware.cors import CORSMiddleware
+from core import db, client
+from routes import auth, platform, config, admissions, students, attendance, exams, dashboard
+from seed import seed_all
+
+app = FastAPI(title="BiglypEnroll ERP")
+api = APIRouter(prefix="/api")
+
+
+@api.get("/")
+async def root():
+    return {"service": "BiglypEnroll ERP", "status": "ok"}
+
+
+for m in (auth, platform, config, admissions, students, attendance, exams, dashboard):
+    api.include_router(m.router)
+app.include_router(api)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ["CORS_ORIGINS"].split(","),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+
+
+@app.on_event("startup")
+async def startup():
+    await db.users.create_index("email", unique=True)
+    await db.users.create_index("user_id", unique=True)
+    await db.login_attempts.create_index("identifier")
+    for coll in ("students", "leads", "attendance", "marks", "report_cards", "notifications", "audit_logs", "leaves", "sections"):
+        await db[coll].create_index([("tenant_id", 1), ("id", 1)])
+    await db.attendance.create_index([("tenant_id", 1), ("student_id", 1), ("date", 1)], unique=True)
+    await db.marks.create_index([("tenant_id", 1), ("exam_id", 1), ("subject_id", 1), ("student_id", 1)], unique=True)
+    await seed_all()
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    client.close()

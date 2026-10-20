@@ -1,0 +1,167 @@
+import { Link } from "react-router-dom";
+import {
+  ArrowRight, Sparkles, UserPlus, Users, CalendarCheck, FileText, Building2, GraduationCap, HeartHandshake,
+  BookOpen, ShieldCheck, Layers, Brain, Mail, School,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/Brand";
+
+const HERO = "https://images.unsplash.com/photo-1719159381916-062fa9f435a6?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200";
+
+const MODULES = [
+  { icon: Building2, title: "Institution setup", text: "Campuses, academic years, grades, sections, subjects and teacher mapping — the foundation every module reads from.", span: "lg:col-span-5" },
+  { icon: UserPlus, title: "Admissions pipeline", text: "Enquiry to enrolment on one board, with duplicate detection, waitlist auto-offers and AI lead scoring.", span: "lg:col-span-7", dark: true },
+  { icon: Users, title: "Student 360", text: "One student ID across every year — enrolments, previous-school records, attendance and results on a single timeline.", span: "lg:col-span-7" },
+  { icon: CalendarCheck, title: "Attendance & leave", text: "Mark a section in seconds, approved leave marks itself, and chronic absence is flagged early.", span: "lg:col-span-5" },
+  { icon: FileText, title: "Exams & report cards", text: "Marks entry per subject, weighted CBSE grading, ranks and AI-written teacher remarks before publishing.", span: "lg:col-span-6" },
+  { icon: Brain, title: "Ask your data", text: "Staff ask plain-English questions — \"Who in Class 10 is below 75% attendance?\" — and get answers from live records.", span: "lg:col-span-6", ai: true },
+];
+
+const PORTALS = [
+  { icon: ShieldCheck, name: "Biglyp Ops", who: "Biglyp team", text: "Institution onboarding, KYC and go-live checklist." },
+  { icon: School, name: "Institution", who: "Admins & principals", text: "Configuration, admissions, academics and oversight." },
+  { icon: BookOpen, name: "Teacher", who: "Faculty", text: "Attendance, marks entry, leave approvals and remarks." },
+  { icon: HeartHandshake, name: "Parent", who: "Families", text: "Every child in one place — attendance, results, leave." },
+  { icon: GraduationCap, name: "Student", who: "Learners", text: "Own attendance, exams and published report cards." },
+];
+
+function Nav() {
+  return (
+    <>
+      <div className="bg-[#1e1b4b] text-[11px] text-indigo-100">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2 sm:px-8">
+          <span className="flex items-center gap-2"><Mail className="h-3.5 w-3.5" /> contact@biglyp.com</span>
+          <span className="hidden sm:block">BiglypEnroll — Education Institute Management ERP</span>
+        </div>
+      </div>
+      <header className="sticky top-0 z-40 border-b border-indigo-100/60 bg-white/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-8">
+          <div className="flex items-center gap-3">
+            <Logo className="h-10" />
+            <span className="hidden rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-widest text-indigo-700 sm:inline">Enroll ERP</span>
+          </div>
+          <nav className="hidden items-center gap-1 rounded-full bg-slate-50 p-1 text-sm md:flex">
+            {[["Modules", "#modules"], ["Portals", "#portals"], ["AI", "#ai"]].map(([l, h]) => (
+              <a key={h} href={h} className="rounded-full px-4 py-1.5 text-slate-600 transition-colors hover:bg-white hover:text-indigo-700" data-testid={`landing-nav-${l.toLowerCase()}`}>{l}</a>
+            ))}
+          </nav>
+          <Link to="/login"><Button data-testid="landing-login-btn" className="rounded-xl bg-indigo-600 px-5 hover:bg-indigo-700">Login</Button></Link>
+        </div>
+      </header>
+    </>
+  );
+}
+
+function Hero() {
+  return (
+    <section className="relative overflow-hidden bg-gradient-to-b from-[#f3f4ff] to-white">
+      <div className="absolute right-0 top-10 h-[420px] w-[420px] rounded-full bg-indigo-200/40 blur-3xl" />
+      <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-8 lg:grid-cols-12 lg:py-24">
+        <div className="lg:col-span-7 fade-up">
+          <span className="eyebrow"><Sparkles className="h-3 w-3" /> Biglyp · Institution Management OS</span>
+          <h1 className="mt-6 text-4xl font-extrabold leading-[1.05] tracking-tight text-[#1e1b4b] sm:text-5xl lg:text-6xl">
+            Run your institution on <span className="grad-text italic">one intelligent</span> <span className="hl">platform</span>
+          </h1>
+          <p className="mt-5 text-lg font-semibold text-indigo-600">For schools, colleges and coaching institutes.</p>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
+            BiglypEnroll connects admissions, student records, attendance, exams and family communication around a single student identity — with every portal opening to the right dashboard for each role.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to="/login"><Button data-testid="hero-get-started-btn" className="h-12 rounded-xl bg-indigo-600 px-6 text-base hover:-translate-y-0.5 hover:bg-indigo-700 transition-transform">Sign in to your portal <ArrowRight className="ml-2 h-4 w-4" /></Button></Link>
+            <a href="#modules"><Button data-testid="hero-explore-btn" variant="outline" className="h-12 rounded-xl border-indigo-200 px-6 text-base text-indigo-700">Explore modules</Button></a>
+          </div>
+        </div>
+        <div className="relative lg:col-span-5 fade-up" style={{ animationDelay: "120ms" }}>
+          <div className="overflow-hidden rounded-[2rem] shadow-[0_30px_60px_-20px_rgba(79,70,229,0.35)]">
+            <img src={HERO} alt="Students walking on campus" className="h-[420px] w-full object-cover" />
+          </div>
+          <div className="absolute -left-6 top-10 rounded-2xl border border-indigo-100 bg-white px-4 py-3 shadow-lg">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">AI report remarks</div>
+            <div className="text-sm font-bold text-[#1e1b4b]">Drafted from real marks</div>
+          </div>
+          <div className="absolute -bottom-5 right-6 rounded-2xl border border-indigo-100 bg-white px-4 py-3 shadow-lg">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Attendance alerts</div>
+            <div className="text-sm font-bold text-[#1e1b4b]">Below-threshold flagged early</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Modules() {
+  return (
+    <section id="modules" className="mx-auto max-w-7xl px-4 py-20 sm:px-8">
+      <span className="eyebrow"><Layers className="h-3 w-3" /> Modules</span>
+      <h2 className="mt-4 max-w-2xl text-3xl font-extrabold tracking-tight text-[#1e1b4b] sm:text-4xl">Every module writes to the same student profile.</h2>
+      <div className="mt-10 grid gap-5 lg:grid-cols-12">
+        {MODULES.map((m, i) => (
+          <div key={m.title} data-testid={`module-card-${i}`} style={{ animationDelay: `${i * 70}ms` }}
+            className={`fade-up lift rounded-3xl border p-7 ${m.span} ${m.dark ? "border-transparent bg-[#1e1b4b] text-white" : m.ai ? "border-violet-200 bg-gradient-to-br from-violet-50 via-white to-indigo-50" : "border-indigo-100 bg-white"}`}>
+            <div className={`grid h-11 w-11 place-items-center rounded-2xl ${m.dark ? "bg-white/10 text-indigo-200" : m.ai ? "bg-violet-100 text-violet-700" : "bg-indigo-50 text-indigo-600"}`}><m.icon className="h-5 w-5" /></div>
+            <h3 className={`mt-5 text-xl font-bold ${m.dark ? "text-white" : "text-[#1e1b4b]"}`}>{m.title}</h3>
+            <p className={`mt-2 text-sm leading-relaxed ${m.dark ? "text-indigo-200" : "text-slate-600"}`}>{m.text}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Portals() {
+  return (
+    <section id="portals" className="bg-[#f3f4ff] py-20">
+      <div className="mx-auto max-w-7xl px-4 sm:px-8">
+        <span className="eyebrow">Role-based portals</span>
+        <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[#1e1b4b] sm:text-4xl">One login page. Five portals.</h2>
+        <p className="mt-3 max-w-2xl text-slate-600">People can hold several roles — a teacher who is also a parent sees both, never anyone else's children.</p>
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {PORTALS.map((p) => (
+            <div key={p.name} className="lift rounded-2xl border border-indigo-100 bg-white p-6" data-testid={`portal-card-${p.name.toLowerCase().replace(/\s/g, "-")}`}>
+              <p.icon className="h-6 w-6 text-indigo-600" />
+              <div className="mt-4 font-display text-lg font-bold text-[#1e1b4b]">{p.name}</div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-indigo-500">{p.who}</div>
+              <p className="mt-3 text-sm text-slate-600">{p.text}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function AISection() {
+  return (
+    <section id="ai" className="mx-auto max-w-7xl px-4 py-20 sm:px-8">
+      <div className="grid items-center gap-10 rounded-[2rem] bg-[#1e1b4b] p-8 text-white sm:p-12 lg:grid-cols-2">
+        <div>
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-violet-200"><Sparkles className="h-3 w-3" /> AI where it matters</span>
+          <h2 className="mt-5 text-3xl font-extrabold sm:text-4xl">AI that works from your records — not around them.</h2>
+          <p className="mt-4 text-indigo-200">Lead scoring for admissions, narrative report-card remarks and natural-language questions over institutional data. AI suggestions stay advisory; staff approve before anything is published.</p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-5 font-mono-ui text-sm">
+          <div className="text-violet-200">› Which Class 10 students are below 75% attendance?</div>
+          <div className="mt-3 text-indigo-100/90">Two students in Class 10 are below the threshold, both in section A. Their recent absences cluster on Mondays…</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function Landing() {
+  return (
+    <div className="bg-white">
+      <Nav />
+      <Hero />
+      <Modules />
+      <Portals />
+      <AISection />
+      <footer className="border-t border-indigo-100">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-10 text-sm text-slate-500 sm:flex-row sm:items-center sm:px-8">
+          <div className="flex items-center gap-3"><Logo className="h-8" /> BiglypEnroll ERP</div>
+          <div>© {new Date().getFullYear()} 360EDFIN Technologies Private Limited</div>
+        </div>
+      </footer>
+    </div>
+  );
+}

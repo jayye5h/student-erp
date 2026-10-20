@@ -1,0 +1,69 @@
+import "@/App.css";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Toaster } from "@/components/ui/sonner";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
+import Landing from "@/pages/Landing";
+import Login from "@/pages/Login";
+import AuthCallback from "@/pages/AuthCallback";
+import AppShell from "@/components/AppShell";
+import Home from "@/pages/Home";
+import Platform from "@/pages/Platform";
+import Setup from "@/pages/Setup";
+import Admissions from "@/pages/Admissions";
+import ApplicantDetail from "@/pages/ApplicantDetail";
+import Students from "@/pages/Students";
+import StudentProfile from "@/pages/StudentProfile";
+import Attendance from "@/pages/Attendance";
+import Leaves from "@/pages/Leaves";
+import Exams from "@/pages/Exams";
+import ReportCards from "@/pages/ReportCards";
+import ReportCardPage from "@/pages/ReportCardPage";
+import Users from "@/pages/Users";
+import Logs from "@/pages/Logs";
+import { Loader } from "@/components/common";
+
+function Protected({ children }) {
+  const { user } = useAuth();
+  if (user === null) return <Loader full />;
+  if (user === false) return <Navigate to="/login" replace />;
+  return children;
+}
+
+function AppRouter() {
+  const location = useLocation();
+  if (location.hash?.includes("session_id=")) return <AuthCallback />;
+  return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/app" element={<Protected><AppShell /></Protected>}>
+        <Route index element={<Home />} />
+        <Route path="platform" element={<Platform />} />
+        <Route path="setup" element={<Setup />} />
+        <Route path="admissions" element={<Admissions />} />
+        <Route path="admissions/:id" element={<ApplicantDetail />} />
+        <Route path="students" element={<Students />} />
+        <Route path="students/:id" element={<StudentProfile />} />
+        <Route path="attendance" element={<Attendance />} />
+        <Route path="leaves" element={<Leaves />} />
+        <Route path="exams" element={<Exams />} />
+        <Route path="report-cards" element={<ReportCards />} />
+        <Route path="report-cards/:id" element={<ReportCardPage />} />
+        <Route path="users" element={<Users />} />
+        <Route path="logs" element={<Logs />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRouter />
+        <Toaster richColors position="top-right" />
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

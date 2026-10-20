@@ -1,0 +1,294 @@
+import os
+import uuid
+import logging
+from datetime import datetime, timezone, timedelta, date
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).parent / ".env")
+
+import bcrypt
+import jwt
+from fastapi import Request, HTTPException, Depends
+from motor.motor_asyncio import AsyncIOMotorClient
+
+client = AsyncIOMotorClient(os.environ["MONGO_URL"])
+db = client[os.environ["DB_NAME"]]
+logger = logging.getLogger("biglyp")
+JWT_ALG = "HS256"
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def now_iso():
+    return now().isoformat()
+
+
+def today_str():
+    return date.today().isoformat()
+
+
+def new_id(prefix=""):
+    return f"{prefix}{uuid.uuid4().hex[:12]}"
+
+
+def hash_password(p: str) -> str:
+    return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
+
+
+def verify_password(p: str, h: str) -> bool:
+    try:
+        return bcrypt.checkpw(p.encode(), h.encode())
+    except Exception:
+        return False
+
+
+def create_access_token(user_id, email):
+    payload = {"sub": user_id, "email": email, "exp": now() + timedelta(minutes=15), "type": "access"}
+    return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm=JWT_ALG)
+
+
+def create_refresh_token(user_id):
+    payload = {"sub": user_id, "exp": now() + timedelta(days=7), "type": "refresh"}
+    return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm=JWT_ALG)
+
+
+def decode_token(token, typ):
+    try:
+        payload = jwt.decode(token, os.environ["JWT_SECRET"], algorithms=[JWT_ALG])
+    except jwt.InvalidTokenError:
+        return None
+    return payload if payload.get("type") == typ else None
+
+
+TENANT_ROLES = ["institution_admin", "principal", "admission_staff", "teacher", "parent", "student"]
+OFFICE_ROLES = {"institution_admin", "principal", "admission_staff"}
+PERMS = {
+    "institution_admin": {"config:manage", "users:manage", "admissions:manage", "students:manage", "students:read",
+                          "attendance:mark", "attendance:read", "leave:approve", "exams:manage", "marks:enter",
+                          "reportcards:manage", "reportcards:view", "logs:read", "ai:query", "dashboard:admin"},
+    "principal": {"admissions:manage", "students:manage", "students:read", "attendance:mark", "attendance:read",
+                  "leave:approve", "exams:manage", "marks:enter", "reportcards:manage", "reportcards:view",
+                  "logs:read", "ai:query", "dashboard:admin"},
+    "admission_staff": {"admissions:manage", "students:read", "dashboard:admin"},
+    "teacher": {"students:read", "attendance:mark", "attendance:read", "leave:approve", "marks:enter",
+                "reportcards:view", "reportcards:remark", "dashboard:teacher"},
+    "parent": {"students:read", "attendance:read", "leave:apply", "reportcards:view", "dashboard:parent"},
+    "student": {"students:read", "attendance:read", "reportcards:view", "dashboard:student"},
+}
+PLATFORM_PERMS = {"super_admin": {"platform:manage"}}
+USER_PROJ = {"_id": 0, "password_hash": 0}
+
+
+class Principal:
+    def __init__(self, u):
+        self.user_id = u["user_id"]
+        self.email = u["email"]
+        self.name = u.get("name", "")
+        self.tenant_id = u.get("tenant_id")
+        self.roles = set(u.get("roles") or [])
+        self.platform_role = u.get("platform_role")
+        self.raw = u
+
+    def can(self, action):
+        if action.startswith("platform:"):
+            return action in PLATFORM_PERMS.get(self.platform_role, set())
+        if not self.tenant_id:
+            return False
+        return any(action in PERMS.get(r, set()) for r in self.roles)
+
+    def has(self, *roles):
+        return bool(self.roles & set(roles))
+
+    @property
+    def is_office(self):
+        return bool(self.roles & OFFICE_ROLES)
+
+
+async def _user_from_request(request: Request):
+    token = request.cookies.get("session_token")
+    if token:
+        s = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+        if s:
+            exp = s["expires_at"]
+            if isinstance(exp, str):
+                exp = datetime.fromisoformat(exp)
+            if exp.tzinfo is None:
+                exp = exp.replace(tzinfo=timezone.utc)
+            if exp > now():
+                return s["user_id"]
+    token = request.cookies.get("access_token")
+    if not token:
+        h = request.headers.get("Authorization", "")
+        if h.startswith("Bearer "):
+            token = h[7:]
+            p = decode_token(token, "access")
+            if p:
+                return p["sub"]
+            s = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+            if s:
+                exp = s["expires_at"]
+                if isinstance(exp, str):
+                    exp = datetime.fromisoformat(exp)
+                if exp.tzinfo is None:
+                    exp = exp.replace(tzinfo=timezone.utc)
+                if exp > now():
+                    return s["user_id"]
+            return None
+    if token:
+        p = decode_token(token, "access")
+        if p:
+            return p["sub"]
+    return None
+
+
+async def current_principal(request: Request) -> Principal:
+    uid = await _user_from_request(request)
+    if not uid:
+        raise HTTPException(401, "Not authenticated")
+    u = await db.users.find_one({"user_id": uid}, USER_PROJ)
+    if not u or u.get("active") is False:
+        raise HTTPException(401, "Account not active")
+    return Principal(u)
+
+
+def require(action):
+    async def dep(p: Principal = Depends(current_principal)):
+        if not p.can(action):
+            raise HTTPException(403, "You do not have permission for this action")
+        return p
+    return dep
+
+
+class Repo:
+    """Tenant-scoped data access; every query is stamped with the caller's tenant."""
+
+    def __init__(self, p: Principal):
+        if not p.tenant_id:
+            raise HTTPException(403, "No institution context")
+        self.t = p.tenant_id
+        self.p = p
+
+    def q(self, q=None):
+        return {**(q or {}), "tenant_id": self.t}
+
+    async def find(self, coll, q=None, sort=None, limit=5000, proj=None):
+        cur = db[coll].find(self.q(q), {"_id": 0, **(proj or {})})
+        if sort:
+            cur = cur.sort(sort)
+        return await cur.to_list(limit)
+
+    async def find_one(self, coll, q):
+        return await db[coll].find_one(self.q(q), {"_id": 0})
+
+    async def get(self, coll, id_, extra=None):
+        doc = await self.find_one(coll, {"id": id_, **(extra or {})})
+        if not doc:
+            raise HTTPException(404, "Not found")
+        return doc
+
+    async def insert(self, coll, doc):
+        doc = {"id": new_id(), "created_at": now_iso(), **doc, "tenant_id": self.t}
+        await db[coll].insert_one(dict(doc))
+        doc.pop("_id", None)
+        return doc
+
+    async def update(self, coll, q, set_=None, push=None, unset=None, upsert=False):
+        upd = {}
+        if set_:
+            upd["$set"] = set_
+        if push:
+            upd["$push"] = push
+        if unset:
+            upd["$unset"] = unset
+        if upsert:
+            upd.setdefault("$setOnInsert", {})["tenant_id"] = self.t
+            upd["$setOnInsert"].setdefault("id", new_id())
+        return await db[coll].update_one(self.q(q), upd, upsert=upsert)
+
+    async def update_many(self, coll, q, set_):
+        return await db[coll].update_many(self.q(q), {"$set": set_})
+
+    async def delete(self, coll, q):
+        return await db[coll].delete_one(self.q(q))
+
+    async def count(self, coll, q=None):
+        return await db[coll].count_documents(self.q(q))
+
+    async def aggregate(self, coll, pipeline):
+        return await db[coll].aggregate([{"$match": {"tenant_id": self.t}}, *pipeline]).to_list(10000)
+
+
+def get_repo(p: Principal = Depends(current_principal)):
+    return Repo(p)
+
+
+async def teacher_section_ids(r: Repo, p: Principal):
+    ids = {s["id"] for s in await r.find("sections", {"class_teacher_id": p.user_id})}
+    ids |= {a["section_id"] for a in await r.find("assignments", {"teacher_id": p.user_id})}
+    return list(ids)
+
+
+async def student_scope(r: Repo, p: Principal):
+    if p.is_office:
+        return {}
+    ors = []
+    if p.has("teacher"):
+        ors.append({"current.section_id": {"$in": await teacher_section_ids(r, p)}})
+    if p.has("parent"):
+        ors.append({"parent_user_ids": p.user_id})
+    if p.has("student"):
+        ors.append({"user_id": p.user_id})
+    return {"$or": ors} if ors else {"id": "__none__"}
+
+
+async def visible_student(r: Repo, p: Principal, sid):
+    scope = await student_scope(r, p)
+    s = await r.find_one("students", {"$and": [{"id": sid}, scope]})
+    if not s:
+        raise HTTPException(404, "Student not found")
+    return s
+
+
+async def can_manage_section(r: Repo, p: Principal, section_id):
+    if p.has("institution_admin", "principal"):
+        return True
+    return section_id in await teacher_section_ids(r, p)
+
+
+async def audit(p: Principal, action, entity, entity_id="", detail=""):
+    await db.audit_logs.insert_one({
+        "id": new_id(), "tenant_id": p.tenant_id, "user_id": p.user_id, "user_name": p.name,
+        "action": action, "entity": entity, "entity_id": entity_id, "detail": detail, "at": now_iso()})
+
+
+async def notify(tenant_id, event, message, student=None, channels=("sms", "in_app"), to=None):
+    tenant = await db.tenants.find_one({"id": tenant_id}, {"_id": 0, "code": 1})
+    code = (tenant or {}).get("code", "BIGLYP")
+    msg = message.replace("[SCHOOL_CODE]", code)
+    docs = []
+    for ch in channels:
+        recipient = to
+        if student and not recipient:
+            recipient = {"sms": student.get("parent_mobile"), "email": student.get("parent_email")}.get(ch) or student.get("parent_name")
+        docs.append({"id": new_id(), "tenant_id": tenant_id, "channel": ch, "event": event, "to": recipient or "",
+                     "student_id": (student or {}).get("id"), "student_name": (student or {}).get("name"),
+                     "message": msg, "status": "Logged (not sent)", "created_at": now_iso()})
+    if docs:
+        await db.notifications.insert_many(docs)
+
+
+CBSE_SCALE = [(91, "A1", 10), (81, "A2", 9), (71, "B1", 8), (61, "B2", 7), (51, "C1", 6), (41, "C2", 5), (33, "D", 4), (0, "E", 0)]
+
+
+def cbse_grade(pct):
+    for lo, g, gp in CBSE_SCALE:
+        if pct >= lo:
+            return g, gp
+    return "E", 0
+
+
+def clean(body: dict, allowed):
+    return {k: v for k, v in body.items() if k in allowed}

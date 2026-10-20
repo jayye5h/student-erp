@@ -1,0 +1,105 @@
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&family=JetBrains+Mono:wght@400;500&display=swap");
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        --background: 232 100% 99%;
+        --foreground: 244 47% 20%;
+        --card: 0 0% 100%;
+        --card-foreground: 244 47% 20%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 244 47% 20%;
+        --primary: 243 75% 59%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 236 60% 96%;
+        --secondary-foreground: 244 47% 20%;
+        --muted: 236 40% 96%;
+        --muted-foreground: 235 12% 45%;
+        --accent: 243 90% 96%;
+        --accent-foreground: 243 75% 45%;
+        --destructive: 0 72% 51%;
+        --destructive-foreground: 0 0% 98%;
+        --border: 234 30% 90%;
+        --input: 234 30% 88%;
+        --ring: 243 75% 59%;
+        --chart-1: 243 75% 59%;
+        --chart-2: 160 84% 39%;
+        --chart-3: 38 92% 50%;
+        --chart-4: 0 72% 51%;
+        --chart-5: 199 89% 48%;
+        --radius: 0.75rem;
+        --navy: #1e1b4b;
+        --brand: #4f46e5;
+        --highlight: #fde047;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+    body {
+        @apply bg-background text-foreground;
+        font-family: "Outfit", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, h4, .font-display {
+        font-family: "Plus Jakarta Sans", sans-serif;
+    }
+    .font-mono-ui {
+        font-family: "JetBrains Mono", monospace;
+    }
+    ::selection {
+        background: #c7d2fe;
+        color: #1e1b4b;
+    }
+}
+
+@layer components {
+    .eyebrow {
+        @apply inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-700;
+    }
+    .surface {
+        @apply rounded-2xl border border-indigo-100/80 bg-white shadow-[0_1px_2px_rgba(30,27,75,0.04)];
+    }
+    .lift {
+        transition: transform 160ms ease, box-shadow 200ms ease, border-color 200ms ease;
+    }
+    .lift:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 12px 30px -12px rgba(79, 70, 229, 0.25);
+    }
+    .hl {
+        background: linear-gradient(transparent 58%, var(--highlight) 58%, var(--highlight) 90%, transparent 90%);
+    }
+    .grad-text {
+        background: linear-gradient(90deg, #4f46e5, #7c3aed);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+    .fade-up {
+        animation: fadeUp 600ms cubic-bezier(.2,.7,.2,1) both;
+    }
+}
+
+@keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media print {
+    .no-print { display: none !important; }
+    body { background: white; }
+    .print-area { box-shadow: none !important; border: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fade-up, .lift { animation: none; transition: none; }
+}
+
+[data-debug-wrapper="true"] {
+    display: contents !important;
+}
