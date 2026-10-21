@@ -194,7 +194,7 @@ async def _new_lead(r, p, body: LeadIn, source=None):
     dup = await r.find_one("leads", {"student_name": {"$regex": f"^{re.escape(body.student_name.strip())}$", "$options": "i"},
                                      "dob": body.dob, "parent_mobile": body.parent_mobile.strip()})
     if dup:
-        raise HTTPException(409, f"Duplicate application detected: {dup['ref']} ({dup['student_name']}, stage {dup['stage']})")
+        raise HTTPException(409, "An application for this student is already on record. The school will contact you." if source else f"Duplicate application detected: {dup['ref']} ({dup['student_name']}, stage {dup['stage']})")
     if body.source not in SOURCES:
         raise HTTPException(400, "Unknown lead source")
     n = await next_seq(r, "lead_ref", "leads")
@@ -233,7 +233,7 @@ async def public_form(code: str):
 @public.post("/apply/{code}")
 async def public_apply(code: str, body: LeadIn, request: Request):
     t = await _tenant_by_code(code)
-    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[-1].strip()
     since = (now() - timedelta(hours=1)).isoformat()
     if await db.public_submissions.count_documents({"ip": ip, "at": {"$gte": since}}) >= 5:
         raise HTTPException(429, "Too many applications from this device. Please try again in an hour.")

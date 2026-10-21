@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TodayTimetable, SubjectPerformance, MonthlyAttendance, ProfileCard, Onboarding } from "@/components/FamilyPanels";
 import { HealthPanel, ActivitiesPanel, OnlineClassesPanel, MessagesPanel } from "@/components/StudentExtras";
+import { BirthdaysPanel, BirthdayPopup } from "@/components/Birthdays";
 
 const DOT = { Present: "bg-emerald-500", Absent: "bg-rose-500", Late: "bg-amber-500", Leave: "bg-indigo-500", "Half-Day": "bg-orange-400" };
 
@@ -72,6 +73,7 @@ function ChildView({ c, isParent, reload }) {
       </Panel>
       <MonthlyAttendance c={c} />
       <OnlineClassesPanel sectionId={c.section_id} />
+      <BirthdaysPanel sectionId={c.section_id} />
       <MessagesPanel />
       <div className="lg:col-span-2"><ActivitiesPanel sid={c.id} key={`a-${c.id}`} /></div>
       <HealthPanel sid={c.id} key={`h-${c.id}`} />
@@ -111,6 +113,7 @@ export default function FamilyDashboard() {
   const isParent = has("parent");
   return (
     <div>
+      <BirthdayPopup />
       <PageHeader eyebrow={isParent ? "Parent portal" : "Student portal"} title={`Welcome, ${user.name.split(" ")[0]}`}
         subtitle={isParent ? "Everything about your children at school, in one place." : "Your attendance, exams and results."} />
       {data.children.length === 0 ? <Empty text="No student is linked to your account yet. Please contact the school office." testid="no-children" /> : (

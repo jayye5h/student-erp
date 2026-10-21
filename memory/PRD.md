@@ -59,3 +59,11 @@ Biglyp Ops super admin · Institution admin · Principal · Admission staff · T
 - Online-class recording links must be https://
 - Still open: configurable admission form (#2), coaching/college modes (#35-37); fees excluded by user
 
+## 2026-10-21 — Admission form builder, Coaching mode, Birthdays
+- Institution type (School/College/University/Coaching/Vocational) set by Biglyp Ops only (Configure dialog); admins can't change it
+- Custom admission form: extra fields (text/number/date/dropdown/yes-no), reorder, required, show/hide; core fields locked. Editable in Setup and Biglyp Ops. Public form /apply/{CODE} (rate-limited), "Form link" button in Admissions, answers on applicant page
+- Coaching mode (type = Coaching Institute only): courses, batches (days, time, teacher, seats, clash check), enrol new/existing students, batch attendance (absent alerts), parent "My batches". Seeded Apex demo data
+- Birthdays: parent/student "Class birthdays" panel (next 30 days, day+month only); Happy Birthday pop-up for the birthday child (once per day); personalised email via Emergent-managed Resend (student email, else parent) through daily cron 07:00 IST (.emergent/crons.yml -> /api/cron/birthdays); admin POST /api/birthdays/send-today
+- Not yet run through full automated testing: admission form + coaching round (testing stopped on credits)
+
+
