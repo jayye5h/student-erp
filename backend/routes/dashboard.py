@@ -19,6 +19,7 @@ class UserIn(BaseModel):
     roles: List[str]
     password: Optional[str] = None
     student_ids: List[str] = []
+    campus_ids: List[str] = []
 
 
 class AIQuery(BaseModel):
@@ -131,8 +132,15 @@ async def family_dash(p: Principal = Depends(current_principal)):
 @router.get("/users")
 async def list_users(p: Principal = Depends(require("users:manage"))):
     r = Repo(p)
-    users = await r.find("users", {}, sort=[("name", 1)], proj={"user_id": 1, "name": 1, "email": 1, "roles": 1, "active": 1, "last_login": 1, "picture": 1})
+    users = await r.find("users", {}, sort=[("name", 1)], proj={"user_id": 1, "name": 1, "email": 1, "roles": 1, "active": 1, "last_login": 1, "picture": 1, "campus_ids": 1, "staff_id": 1})
     return users
+
+
+async def _campuses(r, ids):
+    ids = list(ids or [])
+    if ids and await r.count("campuses", {"id": {"$in": ids}}) != len(set(ids)):
+        raise HTTPException(400, "Unknown campus")
+    return ids
 
 
 async def _link_students(r, uid, roles, student_ids):
@@ -154,7 +162,11 @@ async def create_user(body: UserIn, p: Principal = Depends(require("users:manage
     if await db.users.find_one({"email": email}):
         raise HTTPException(409, "A user with this email already exists")
     uid = new_id("user_")
-    doc = {"user_id": uid, "email": email, "name": body.name, "tenant_id": p.tenant_id, "roles": body.roles, "active": True, "created_at": now_iso()}
+    doc = {"user_id": uid, "email": email, "name": body.name, "tenant_id": p.tenant_id, "roles": body.roles, "active": True, "created_at": now_iso(),
+           "campus_ids": await _campuses(r, body.campus_ids)}
+    if set(body.roles) - {"parent", "student", "alumni"}:
+        from routes.institution import next_number
+        doc["staff_id"] = await next_number(r, await db.tenants.find_one({"id": p.tenant_id}, {"_id": 0}), "staff_id", "users")
     if body.password:
         if len(body.password) < 8:
             raise HTTPException(400, "Password must be at least 8 characters")
@@ -184,6 +196,8 @@ async def update_user(uid: str, body: dict, p: Principal = Depends(require("user
         upd["active"] = bool(body["active"])
     if body.get("name"):
         upd["name"] = body["name"]
+    if "campus_ids" in body:
+        upd["campus_ids"] = await _campuses(r, body["campus_ids"])
     if body.get("password"):
         if len(body["password"]) < 8:
             raise HTTPException(400, "Password must be at least 8 characters")

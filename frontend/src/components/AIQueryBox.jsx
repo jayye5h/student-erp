@@ -41,7 +41,7 @@ export function AIQueryBox() {
         <div className="grid h-8 w-8 place-items-center rounded-xl bg-violet-600 text-white"><Sparkles className="h-4 w-4" /></div>
         <div>
           <div className="font-display text-base font-bold text-[#1e1b4b]">Ask your institution data</div>
-          <div className="text-xs text-slate-500">Answers come from live records · Claude Opus 4.6</div>
+          <div className="text-xs text-slate-500">Answers come from live records · Gemini 3.1 Pro</div>
         </div>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); ask(); }} className="flex gap-2">

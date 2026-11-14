@@ -8,7 +8,7 @@ from routes.attendance import attendance_stats
 
 router = APIRouter(prefix="/students", tags=["students"])
 EDITABLE = ["name", "dob", "gender", "blood_group", "mother_tongue", "nationality", "address", "parent_name",
-            "parent_mobile", "parent_email", "emergency_contact", "medical", "house", "status"]
+            "parent_mobile", "parent_email", "emergency_contact", "medical", "house", "status", "apaar_id"]
 
 
 class PrevRecordIn(BaseModel):
@@ -91,6 +91,8 @@ async def update_student(sid: str, body: dict, p: Principal = Depends(require("s
     r = Repo(p)
     await visible_student(r, p, sid)
     upd = clean(body, EDITABLE)
+    if upd.get("apaar_id") and not re.fullmatch(r"\d{12}", str(upd["apaar_id"])):
+        raise HTTPException(400, "APAAR ID must be 12 digits")
     if "status" in upd and upd["status"] not in ("Active", "Left", "Transferred", "Archived"):
         raise HTTPException(400, "Invalid status")
     await r.update("students", {"id": sid}, upd)

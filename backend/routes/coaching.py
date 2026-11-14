@@ -251,10 +251,11 @@ async def enrol(bid: str, body: EnrolIn, p: Principal = Depends(coaching)):
             raise HTTPException(400, "Enter a valid date of birth")
         if await r.find_one("students", {"name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}, "dob": body.dob, "parent_mobile": body.parent_mobile.strip()}):
             raise HTTPException(409, "This student already exists; pick them from the list instead")
-        tenant = await db.tenants.find_one({"id": r.t}, {"_id": 0, "code": 1})
-        n = await next_seq(r, "admission_no", "students")
+        from routes.institution import next_number
+        tenant = await db.tenants.find_one({"id": r.t}, {"_id": 0})
         s = await r.insert("students", {
-            "admission_no": f"{tenant.get('code', 'ADM')}/{today_str()[:4]}/{n:04d}", "name": name, "dob": body.dob,
+            "admission_no": await next_number(r, tenant, "admission_no", "students"),
+            "student_code": await next_number(r, tenant, "student_id", "students"), "name": name, "dob": body.dob,
             "parent_name": parent, "parent_mobile": body.parent_mobile.strip(), "parent_email": body.parent_email.strip().lower(),
             "parent_user_ids": await link_parent(p, body.parent_email, parent), "status": "Active", "admission_date": today_str(),
             "batch_ids": [bid], "current": {}, "enrolments": []})

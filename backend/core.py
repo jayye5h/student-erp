@@ -67,8 +67,11 @@ def decode_token(token, typ):
     return payload if payload.get("type") == typ else None
 
 
-TENANT_ROLES = ["institution_admin", "principal", "admission_staff", "teacher", "parent", "student", "health_officer"]
-OFFICE_ROLES = {"institution_admin", "principal", "admission_staff"}
+TENANT_ROLES = ["institution_admin", "campus_admin", "principal", "vice_principal", "admission_staff", "teacher", "department_head",
+                "accounts_staff", "health_officer", "sports_coordinator", "librarian", "transport_coordinator", "hostel_warden",
+                "hr_staff", "counsellor", "external_auditor", "parent", "student", "alumni"]
+OFFICE_ROLES = {"institution_admin", "principal", "admission_staff", "campus_admin", "vice_principal"}
+STAFF_READ = {"students:read", "timetable:view", "dashboard:staff"}
 PERMS = {
     "institution_admin": {"config:manage", "users:manage", "admissions:manage", "students:manage", "students:read",
                           "attendance:mark", "attendance:read", "leave:approve", "exams:manage", "marks:enter",
@@ -83,6 +86,20 @@ PERMS = {
                 "reportcards:view", "reportcards:remark", "dashboard:teacher", "timetable:view"},
     "parent": {"students:read", "attendance:read", "leave:apply", "reportcards:view", "dashboard:parent", "timetable:view"},
     "student": {"students:read", "attendance:read", "reportcards:view", "dashboard:student", "timetable:view"},
+    "campus_admin": {"admissions:manage", "students:manage", "students:read", "attendance:mark", "attendance:read", "leave:approve",
+                     "reportcards:view", "logs:read", "dashboard:admin", "timetable:view", "messages:publish"},
+    "vice_principal": {"students:read", "attendance:read", "leave:approve", "exams:manage", "marks:enter", "reportcards:manage",
+                       "reportcards:view", "dashboard:admin", "timetable:manage", "timetable:view"},
+    "department_head": {"students:read", "attendance:read", "marks:enter", "reportcards:view", "timetable:view", "dashboard:staff"},
+    "accounts_staff": STAFF_READ,
+    "sports_coordinator": STAFF_READ | {"activities:manage"},
+    "librarian": STAFF_READ,
+    "transport_coordinator": STAFF_READ,
+    "hostel_warden": STAFF_READ | {"attendance:read"},
+    "hr_staff": {"dashboard:staff", "timetable:view", "staff:read"},
+    "counsellor": STAFF_READ | {"counselling:manage"},
+    "external_auditor": {"logs:read", "dashboard:staff"},
+    "alumni": {"students:read", "reportcards:view", "dashboard:alumni"},
 }
 PLATFORM_PERMS = {"super_admin": {"platform:manage"}}
 USER_PROJ = {"_id": 0, "password_hash": 0}
@@ -252,15 +269,27 @@ async def next_seq(r: Repo, key, coll):
     return doc["n"]
 
 
+async def campus_section_ids(r: Repo, p: Principal):
+    """Section ids for a campus-scoped admin, or None when the user is not campus-limited."""
+    if not p.has("campus_admin") or p.has("institution_admin", "principal"):
+        return None
+    secs = await r.find("sections", {"campus_id": {"$in": p.raw.get("campus_ids") or []}}, proj={"id": 1})
+    return [s["id"] for s in secs]
+
+
 async def student_scope(r: Repo, p: Principal):
-    if p.is_office or p.has("health_officer"):
+    camp = await campus_section_ids(r, p)
+    if camp is not None:
+        return {"current.section_id": {"$in": camp}}
+    if p.is_office or p.has("health_officer", "counsellor", "sports_coordinator", "librarian", "transport_coordinator",
+                             "hostel_warden", "accounts_staff", "department_head"):
         return {}
     ors = []
     if p.has("teacher"):
         ors.append({"current.section_id": {"$in": await teacher_section_ids(r, p)}})
     if p.has("parent"):
         ors.append({"parent_user_ids": p.user_id})
-    if p.has("student"):
+    if p.has("student", "alumni"):
         ors.append({"user_id": p.user_id})
     return {"$or": ors} if ors else {"id": "__none__"}
 
@@ -276,6 +305,9 @@ async def visible_student(r: Repo, p: Principal, sid):
 async def can_manage_section(r: Repo, p: Principal, section_id):
     """Attendance, leave and remarks: admins/principal or the section's class teacher."""
     if p.has("institution_admin", "principal"):
+        return True
+    camp = await campus_section_ids(r, p)
+    if camp is not None and section_id in camp:
         return True
     return section_id in await class_section_ids(r, p)
 
@@ -312,19 +344,37 @@ async def send_sms(doc):
     await db.notifications.update_one({"id": doc["id"]}, {"$set": upd})
 
 
+def format_no(fmt, code, seq, default="{CODE}/{YYYY}/{SEQ:4}"):
+    y = date.today().year
+    out = (fmt or default).replace("{CODE}", code or "").replace("{YYYY}", str(y)).replace("{YY}", str(y)[2:])
+    return re.sub(r"\{SEQ(?::(\d))?\}", lambda m: str(seq).zfill(int(m.group(1) or 1)), out)
+
+
+def render(body, vars_):
+    return re.sub(r"\{\{\s*(\w+)\s*\}\}", lambda m: str(vars_.get(m.group(1), "")), body)
+
+
 async def notify(tenant_id, event, message, student=None, channels=("sms", "in_app"), to=None):
-    tenant = await db.tenants.find_one({"id": tenant_id}, {"_id": 0, "code": 1})
+    tenant = await db.tenants.find_one({"id": tenant_id}, {"_id": 0, "code": 1, "name": 1})
     code = (tenant or {}).get("code", "BIGLYP")
     msg = message.replace("[SCHOOL_CODE]", code)
+    lang = (student or {}).get("preferred_language") or "en"
+    tpl = await db.comm_templates.find_one({"tenant_id": tenant_id, "event": event, "language": lang, "enabled": True}, {"_id": 0}) \
+        or await db.comm_templates.find_one({"tenant_id": tenant_id, "event": event, "language": "en", "enabled": True}, {"_id": 0})
+    if tpl:
+        s = student or {}
+        msg = render(tpl["body"], {"student_name": s.get("name", ""), "parent_name": s.get("parent_name", ""), "admission_no": s.get("admission_no", ""),
+                                   "school_code": code, "institution": (tenant or {}).get("name", ""), "date": date.today().isoformat(), "message": msg})
+    opted = set((student or {}).get("comm_opt_out") or [])
     docs = []
     for ch in channels:
         recipient = to
         if student and not recipient:
             recipient = {"sms": student.get("parent_mobile"), "email": student.get("parent_email")}.get(ch) or student.get("parent_name")
+        status = "Opted out" if ch in opted else (STATUS_PENDING if ch == "sms" and sms_configured() else ("Delivered" if ch == "in_app" else "Logged (not sent)"))
         docs.append({"id": new_id(), "tenant_id": tenant_id, "channel": ch, "event": event, "to": recipient or "",
                      "student_id": (student or {}).get("id"), "student_name": (student or {}).get("name"),
-                     "message": msg, "status": STATUS_PENDING if ch == "sms" and sms_configured() else ("Delivered" if ch == "in_app" else "Logged (not sent)"),
-                     "created_at": now_iso()})
+                     "message": msg, "status": status, "created_at": now_iso()})
     if docs:
         await db.notifications.insert_many([dict(d) for d in docs])
         for d in docs:

@@ -3,7 +3,7 @@ import { api } from "@/lib/api";
 
 const AuthCtx = createContext(null);
 
-export const OFFICE = ["institution_admin", "principal", "admission_staff"];
+export const OFFICE = ["institution_admin", "principal", "admission_staff", "campus_admin"];
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);

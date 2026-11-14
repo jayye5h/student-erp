@@ -12,6 +12,8 @@ import Setup from "@/pages/Setup";
 import Admissions from "@/pages/Admissions";
 import Apply from "@/pages/Apply";
 import CoachingPage, { BatchDetail } from "@/pages/Coaching";
+import Support from "@/pages/Support";
+import CertificatePrint from "@/pages/CertificatePrint";
 import ApplicantDetail from "@/pages/ApplicantDetail";
 import Students from "@/pages/Students";
 import StudentProfile from "@/pages/StudentProfile";
@@ -56,6 +58,8 @@ function AppRouter() {
         <Route path="report-cards/:id" element={<ReportCardPage />} />
         <Route path="users" element={<Users />} />
         <Route path="logs" element={<Logs />} />
+        <Route path="support" element={<Support />} />
+        <Route path="certificates/:id" element={<CertificatePrint />} />
         <Route path="timetable" element={<Timetable />} />
         <Route path="coaching" element={<CoachingPage />} />
         <Route path="coaching/:id" element={<BatchDetail />} />

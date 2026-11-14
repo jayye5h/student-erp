@@ -4,7 +4,7 @@ import re
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
 from core import new_id
 
-MODEL = ("anthropic", "claude-opus-4-6")
+MODEL = ("gemini", "gemini-3.1-pro-preview")
 
 
 def _chat(system):

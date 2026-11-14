@@ -9,6 +9,8 @@ import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AdmissionFormBuilder } from "@/components/AdmissionForm";
+import { TenantCRM, Prospects, Tickets, Invoices, fmtInr } from "@/components/OpsCRM";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const TYPES = ["School", "College", "University", "Coaching Institute", "Vocational Institute"];
 
@@ -31,6 +33,7 @@ function TenantConfig({ t, reload }) {
           <Select value={t.type} onValueChange={setType}><SelectTrigger data-testid={`tenant-type-edit-${t.id}`} className="w-64"><SelectValue /></SelectTrigger>
             <SelectContent>{TYPES.map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select>
         </Field>
+        <TenantCRM t={t} reload={reload} />
         <AdmissionFormBuilder tenantId={t.id} />
       </DialogContent>
     </Dialog>
@@ -86,13 +89,8 @@ function NewTenant({ onDone }) {
 
 function TenantCard({ t, reload }) {
   const act = async (status) => {
-    let override_reason = null;
-    if (status === "Live" && t.progress < 100) {
-      override_reason = window.prompt("Checklist incomplete. Enter a documented reason to override go-live:");
-      if (!override_reason) return;
-    }
     try {
-      await api.patch(`/platform/tenants/${t.id}/status`, { status, override_reason });
+      await api.patch(`/platform/tenants/${t.id}/status`, { status });
       toast.success("Status updated");
       reload();
     } catch (e) {
@@ -118,7 +116,7 @@ function TenantCard({ t, reload }) {
         <span className="mr-auto text-xs text-slate-500">{t.students} students · {t.users} users</span>
         <TenantConfig t={t} reload={reload} />
         {t.kyc_status !== "Verified" && <Button size="sm" variant="outline" data-testid={`tenant-verify-${t.id}`} onClick={() => act("Verified")}>Verify KYC</Button>}
-        {t.status !== "Live" && <Button size="sm" data-testid={`tenant-golive-${t.id}`} onClick={() => act("Live")} className="bg-emerald-600 hover:bg-emerald-700">Mark live</Button>}
+        {t.status !== "Live" && <Button size="sm" data-testid={`tenant-golive-${t.id}`} disabled={t.progress < 100} onClick={() => act("Live")} className="bg-emerald-600 hover:bg-emerald-700">Mark live</Button>}
       </div>
     </div>
   );
@@ -129,14 +127,22 @@ export default function Platform() {
   const { data, mutate } = useApi("/platform/tenants");
   return (
     <div>
-      <PageHeader eyebrow="Biglyp operations" title="Institution onboarding" subtitle="Provision tenants, verify SPOC KYC and clear the go-live checklist." actions={<NewTenant onDone={mutate} />} />
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard testid="ops-stat-tenants" label="Institutions" value={stats?.tenants} icon={Building2} />
+      <PageHeader eyebrow="Biglyp operations" title="Institution CRM & onboarding" subtitle="Prospects, KYC, agreements, subscriptions, support and the go-live checklist." actions={<NewTenant onDone={mutate} />} />
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-6">
+        <StatCard testid="ops-stat-tenants" label="Institutions" value={stats?.tenants} icon={Building2} hint={stats && Object.entries(stats.by_status).map(([k, v]) => `${v} ${k}`).join(" · ")} />
         <StatCard testid="ops-stat-live" label="Live" value={stats?.live} icon={Globe2} tone="emerald" />
-        <StatCard testid="ops-stat-students" label="Students (all tenants)" value={stats?.students} icon={Users} tone="violet" />
-        <StatCard testid="ops-stat-users" label="Institution users" value={stats?.users} icon={Users} tone="amber" />
+        <StatCard testid="ops-stat-kyc" label="KYC pending" value={stats?.kyc_pending} icon={Building2} tone="amber" />
+        <StatCard testid="ops-stat-prospects" label="Open prospects" value={stats?.prospects} icon={Users} tone="violet" />
+        <StatCard testid="ops-stat-tickets" label="Open tickets" value={stats?.open_tickets} icon={Users} tone="rose" hint={stats && `${stats.overdue_tickets} past SLA`} />
+        <StatCard testid="ops-stat-mrr" label="Live recurring fees" value={stats ? fmtInr(stats.mrr) : undefined} icon={Globe2} tone="sky" hint={stats && `${stats.unpaid_invoices} unpaid invoices`} />
       </div>
-      {!data ? <Loader /> : <div className="grid gap-5 xl:grid-cols-2">{data.map((t) => <TenantCard key={t.id} t={t} reload={mutate} />)}</div>}
+      <Tabs defaultValue="institutions">
+        <TabsList className="mb-4 bg-white p-1">{[["institutions", "Institutions"], ["prospects", "Prospects"], ["tickets", "Support tickets"], ["billing", "Billing"]].map(([v, l]) => <TabsTrigger key={v} value={v} data-testid={`ops-tab-${v}`}>{l}</TabsTrigger>)}</TabsList>
+        <TabsContent value="institutions">{!data ? <Loader /> : <div className="grid gap-4 xl:grid-cols-2">{data.map((t) => <TenantCard key={t.id} t={t} reload={mutate} />)}</div>}</TabsContent>
+        <TabsContent value="prospects"><Prospects /></TabsContent>
+        <TabsContent value="tickets"><Tickets /></TabsContent>
+        <TabsContent value="billing"><Invoices /></TabsContent>
+      </Tabs>
       <Panel className="mt-6" title="Note"><p className="text-sm text-slate-500">Biglyp Ops sees institution-level metadata only. Student records stay inside each institution.</p></Panel>
     </div>
   );

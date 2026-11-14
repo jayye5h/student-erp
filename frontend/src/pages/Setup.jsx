@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AdmissionFormBuilder } from "@/components/AdmissionForm";
+import { NumberingPanel, CertTemplatesPanel, CommTemplatesPanel, GoLivePanel } from "@/components/InstitutionConfig";
 
 function FieldInput({ f, value, onChange, cfg, kind }) {
   const tid = `cfg-${kind}-${f.key}-input`;
@@ -92,12 +93,29 @@ function Profile({ cfg, reload }) {
       toast.error(errMsg(e));
     }
   };
-  const keys = [["name", "Institution name"], ["legal_name", "Legal entity"], ["registration_no", "Registration no."], ["board", "Board"], ["city", "City"], ["address", "Address"], ["phone", "Phone"], ["email", "Email"], ["website", "Website"], ["motto", "Motto"], ["code", "SMS sender code"]];
+  const keys = [["name", "Institution name"], ["legal_name", "Legal entity"], ["registration_no", "Registration no."], ["board", "Board"], ["city", "City"], ["address", "Address"], ["phone", "Phone"], ["email", "Email"], ["website", "Website"], ["motto", "Motto"], ["code", "SMS sender code"], ["trust_name", "Trust / society"], ["accreditation", "Accreditation (NAAC / NIRF)"]];
+  const onLogo = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 300 * 1024) {
+      toast.error("Logo must be under 300 KB");
+      return;
+    }
+    const rd = new FileReader();
+    rd.onload = () => setF((x) => ({ ...x, logo: rd.result }));
+    rd.readAsDataURL(file);
+  };
   return (
     <Panel title="Institution profile" testid="cfg-profile">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {keys.map(([k, l]) => <Field key={k} label={l}><Input data-testid={`profile-${k}-input`} value={f[k] || ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>)}
         <Field label="Chronic absence threshold (%)"><Input data-testid="profile-threshold-input" type="number" value={f.attendance_threshold ?? ""} onChange={(e) => setF({ ...f, attendance_threshold: e.target.value })} /></Field>
+        <Field label="Academic year pattern">
+          <Select value={f.year_pattern || "April-March"} onValueChange={(v) => setF({ ...f, year_pattern: v })}><SelectTrigger data-testid="profile-year-pattern"><SelectValue /></SelectTrigger>
+            <SelectContent>{["April-March", "June-May", "January-December", "Custom"].map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select>
+        </Field>
+        <Field label="Brand colour"><div className="flex gap-2"><input type="color" value={f.brand_color || "#4f46e5"} onChange={(e) => setF({ ...f, brand_color: e.target.value })} className="h-10 w-12 rounded border" data-testid="profile-brand-color" /><Input value={f.brand_color || ""} onChange={(e) => setF({ ...f, brand_color: e.target.value })} placeholder="#4f46e5" /></div></Field>
+        <Field label="Logo (PNG/JPG, under 300 KB)"><div className="flex items-center gap-2">{f.logo && <img src={f.logo} alt="logo" className="h-10 w-10 rounded border object-contain" data-testid="profile-logo-preview" />}<Input type="file" accept="image/png,image/jpeg" onChange={onLogo} data-testid="profile-logo-input" /></div></Field>
       </div>
       <Button data-testid="profile-save-btn" onClick={save} className="mt-5 bg-indigo-600"><Save className="mr-2 h-4 w-4" /> Save profile</Button>
     </Panel>
@@ -151,7 +169,7 @@ export default function Setup() {
       <PageHeader eyebrow="Configuration" title="Institution setup" subtitle="The foundation layer — every module reads from these settings." />
       <Tabs defaultValue="profile">
         <TabsList className="mb-6 flex h-auto flex-wrap justify-start bg-white p-1">
-          {[["profile", "Profile"], ["campuses", "Campuses"], ["years", "Academic years"], ["grades", "Grades & sections"], ["subjects", "Subjects"], ["mapping", "Teacher mapping"], ["admission-form", "Admission form"]].map(([v, l]) => (
+          {[["profile", "Profile"], ["campuses", "Campuses"], ["years", "Academic years"], ["grades", "Grades & sections"], ["subjects", "Subjects"], ["mapping", "Teacher mapping"], ["admission-form", "Admission form"], ["numbering", "Numbering"], ["certificates", "Certificates"], ["templates", "Message templates"], ["golive", "Go-live"]].map(([v, l]) => (
             <TabsTrigger key={v} value={v} data-testid={`setup-tab-${v}`} className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white">{l}</TabsTrigger>
           ))}
         </TabsList>
@@ -175,6 +193,10 @@ export default function Setup() {
         </TabsContent>
         <TabsContent value="mapping"><Mapping {...props} sectionLabel={c.sectionLabel} sortedSections={c.sortedSections} /></TabsContent>
         <TabsContent value="admission-form"><AdmissionFormBuilder /></TabsContent>
+        <TabsContent value="numbering"><NumberingPanel /></TabsContent>
+        <TabsContent value="certificates"><CertTemplatesPanel /></TabsContent>
+        <TabsContent value="templates"><CommTemplatesPanel /></TabsContent>
+        <TabsContent value="golive"><GoLivePanel /></TabsContent>
       </Tabs>
     </div>
   );

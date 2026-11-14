@@ -39,6 +39,11 @@ export function errMsg(e) {
 
 export const useApi = (path, opts) => useSWR(path, fetcher, { revalidateOnFocus: false, ...opts });
 
+export function selectYear(tenantId, yearId) {
+  localStorage.setItem(`ay_${tenantId}`, yearId);
+  window.location.reload();
+}
+
 export function useConfig() {
   const { data, mutate, isLoading } = useApi("/config/all");
   const maps = useMemo(() => {
@@ -47,7 +52,8 @@ export function useConfig() {
     const s = Object.fromEntries(data.sections.map((x) => [x.id, x]));
     const sub = Object.fromEntries(data.subjects.map((x) => [x.id, x]));
     const t = Object.fromEntries(data.teachers.map((x) => [x.user_id, x]));
-    const currentYear = data.academic_years.find((y) => y.is_current);
+    const picked = localStorage.getItem(`ay_${data.tenant?.id}`);
+    const currentYear = data.academic_years.find((y) => y.id === picked) || data.academic_years.find((y) => y.is_current);
     return {
       gradeName: (id) => g[id]?.name || "",
       sectionLabel: (id) => (s[id] ? `${g[s[id].grade_id]?.name || ""}-${s[id].name}` : ""),

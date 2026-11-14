@@ -378,15 +378,16 @@ async def enrol(lid: str, body: EnrolIn, p: Principal = Depends(A)):
         await notify(p.tenant_id, "admission.readmitted", f"Dear Parent, {s['name']} is re-admitted with the same admission no. {s['admission_no']}. Regards [SCHOOL_CODE]", student=s, channels=("sms", "in_app"))
         await audit(p, "admission.readmit.enrol", "student", s["id"], s["admission_no"])
         return await r.get("students", s["id"])
-    n = await next_seq(r, "admission_no", "students")
+    from routes.institution import next_number
     tenant = await db.tenants.find_one({"id": p.tenant_id}, {"_id": 0})
-    adm = f"{tenant.get('code', 'ADM')}/{year}/{n:04d}"
+    adm = await next_number(r, tenant, "admission_no", "students")
+    student_code = await next_number(r, tenant, "student_id", "students")
     parent_ids = await link_parent(p, lead.get("parent_email"), lead["parent_name"])
     enrolment = {"academic_year_id": ay["id"], "academic_year": ay["name"], "grade_id": lead["grade_id"],
                  "section_id": chosen["id"], "roll_no": roll, "status": "Active"}
     prev = lead.get("previous_school") or {}
     student = await r.insert("students", {
-        "admission_no": adm, "name": lead["student_name"], "dob": lead["dob"], "gender": lead.get("gender", ""),
+        "admission_no": adm, "student_code": student_code, "name": lead["student_name"], "dob": lead["dob"], "gender": lead.get("gender", ""),
         "parent_name": lead["parent_name"], "parent_mobile": lead["parent_mobile"], "parent_email": lead.get("parent_email", ""),
         "parent_user_ids": parent_ids, "medical": lead.get("medical", ""), "status": "Active",
         "admission_date": today_str(), "lead_id": lid, "current": enrolment, "enrolments": [enrolment],

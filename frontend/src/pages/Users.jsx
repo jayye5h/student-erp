@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
-import { useApi, api, errMsg } from "@/lib/api";
+import { useApi, api, errMsg, useConfig } from "@/lib/api";
+import { ROLES } from "@/lib/roles";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader, Loader, Panel, Field, fmtDateTime } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -10,18 +11,34 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
-const ROLES = [["institution_admin", "Institution Admin"], ["principal", "Principal"], ["admission_staff", "Admission Staff"], ["teacher", "Teacher"], ["health_officer", "Health Officer"], ["parent", "Parent"], ["student", "Student"]];
+
+function RoleChips({ u, self, update }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? ROLES : ROLES.filter(([k]) => (u.roles || []).includes(k));
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {shown.map(([k, l]) => {
+        const on = (u.roles || []).includes(k);
+        return <button key={k} data-testid={`toggle-role-${u.user_id}-${k}`} disabled={self && k === "institution_admin"}
+          onClick={() => update(u.user_id, { roles: on ? u.roles.filter((r) => r !== k) : [...u.roles, k] })}
+          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors ${on ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 text-slate-400 hover:border-indigo-300"}`}>{l}</button>;
+      })}
+      <button onClick={() => setAll(!all)} className="text-[10px] font-semibold text-indigo-600" data-testid={`edit-roles-${u.user_id}`}>{all ? "Done" : "Edit roles"}</button>
+    </div>
+  );
+}
 
 function NewUser({ onDone }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: "", email: "", roles: [], password: "", student_ids: "" });
+  const [f, setF] = useState({ name: "", email: "", roles: [], password: "", student_ids: "", campus_ids: [] });
   const { data: students } = useApi(open ? "/students" : null);
+  const { cfg } = useConfig();
   const submit = async () => {
     try {
       await api.post("/users", { ...f, password: f.password || null, student_ids: f.student_ids ? [f.student_ids] : [] });
       toast.success("User created");
       setOpen(false);
-      setF({ name: "", email: "", roles: [], password: "", student_ids: "" });
+      setF({ name: "", email: "", roles: [], password: "", student_ids: "", campus_ids: [] });
       onDone();
     } catch (e) {
       toast.error(errMsg(e));
@@ -42,6 +59,13 @@ function NewUser({ onDone }) {
               <label key={k} className="flex items-center gap-2 text-sm"><Checkbox data-testid={`user-role-${k}`} checked={f.roles.includes(k)} onCheckedChange={(c) => setF({ ...f, roles: c ? [...f.roles, k] : f.roles.filter((r) => r !== k) })} /> {l}</label>
             ))}</div>
           </Field>
+          {f.roles.includes("campus_admin") && (
+            <Field label="Campuses this admin manages">
+              <div className="flex flex-wrap gap-3">{(cfg?.campuses || []).map((c) => (
+                <label key={c.id} className="flex items-center gap-2 text-sm"><Checkbox data-testid={`user-campus-${c.id}`} checked={f.campus_ids.includes(c.id)} onCheckedChange={(v) => setF({ ...f, campus_ids: v ? [...f.campus_ids, c.id] : f.campus_ids.filter((x) => x !== c.id) })} /> {c.name}</label>
+              ))}</div>
+            </Field>
+          )}
           {linkable && (
             <Field label="Link to student">
               <select data-testid="user-student-select" className="h-10 rounded-md border px-2 text-sm" value={f.student_ids} onChange={(e) => setF({ ...f, student_ids: e.target.value })}>
@@ -83,17 +107,10 @@ export default function Users() {
               <tbody>
                 {data.map((u) => (
                   <tr key={u.user_id} className="border-b border-indigo-50" data-testid={`user-row-${u.user_id}`}>
-                    <td className="py-2.5 font-semibold">{u.name}</td>
+                    <td className="py-2.5 font-semibold">{u.name}{u.staff_id && <div className="font-mono-ui text-[10px] font-normal text-slate-400" data-testid={`user-staffid-${u.user_id}`}>{u.staff_id}</div>}</td>
                     <td className="text-slate-600">{u.email}</td>
                     <td>
-                      <div className="flex flex-wrap gap-1">
-                        {ROLES.map(([k, l]) => {
-                          const on = (u.roles || []).includes(k);
-                          return <button key={k} data-testid={`toggle-role-${u.user_id}-${k}`} disabled={u.user_id === user.user_id && k === "institution_admin"}
-                            onClick={() => update(u.user_id, { roles: on ? u.roles.filter((r) => r !== k) : [...u.roles, k] })}
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors ${on ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 text-slate-400 hover:border-indigo-300"}`}>{l}</button>;
-                        })}
-                      </div>
+                      <RoleChips u={u} self={u.user_id === user.user_id} update={update} />
                     </td>
                     <td className="text-xs text-slate-500">{fmtDateTime(u.last_login)}</td>
                     <td><Switch data-testid={`user-active-${u.user_id}`} checked={u.active !== false} disabled={u.user_id === user.user_id} onCheckedChange={(v) => update(u.user_id, { active: v })} /></td>

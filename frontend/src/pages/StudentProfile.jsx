@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ArrowLeft, CheckCircle2, Circle, Printer, Plus, ShieldCheck, History } from "lucide-react";
 import { useApi, api, errMsg } from "@/lib/api";
 import { HealthPanel, ActivitiesPanel } from "@/components/StudentExtras";
+import { CertificatesPanel, ConsentPanel } from "@/components/Certificates";
 import { useNavigate } from "react-router-dom";
 
 function PeriodSummary({ sid }) {
@@ -76,12 +77,25 @@ function Overview({ s, canManage, reload }) {
   );
 }
 
-function Personal({ s }) {
+function Personal({ s, canManage, reload }) {
   const rows = [["Date of birth", s.dob], ["Gender", s.gender], ["Blood group", s.blood_group], ["Mother tongue", s.mother_tongue], ["Nationality", s.nationality], ["House", s.house],
-    ["Parent / guardian", s.parent_name], ["Parent mobile", s.parent_mobile], ["Parent email", s.parent_email || "—"], ["Emergency contact", s.emergency_contact], ["Address", s.address], ["Admission date", s.admission_date]];
+    ["Parent / guardian", s.parent_name], ["Parent mobile", s.parent_mobile], ["Parent email", s.parent_email || "—"], ["Emergency contact", s.emergency_contact], ["Address", s.address], ["Admission date", s.admission_date], ["Student ID", s.student_code]];
+  const editApaar = async () => {
+    const v = window.prompt("APAAR ID (12 digits):", s.apaar_id || "");
+    if (v === null) return;
+    try {
+      await api.patch(`/students/${s.id}`, { apaar_id: v.trim() });
+      toast.success("APAAR ID saved");
+      reload();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
   return (
     <Panel title="Personal & family" testid="student-personal">
-      <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">{rows.map(([l, v]) => <div key={l}><div className="text-xs text-slate-500">{l}</div><div className="font-medium">{v || "—"}</div></div>)}</div>
+      <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">{rows.map(([l, v]) => <div key={l}><div className="text-xs text-slate-500">{l}</div><div className="font-medium">{v || "—"}</div></div>)}
+        <div><div className="text-xs text-slate-500">APAAR ID</div><div className="font-mono-ui font-medium" data-testid="student-apaar">{s.apaar_id || "—"} {canManage && <button onClick={editApaar} className="ml-1 text-xs font-semibold text-indigo-600" data-testid="edit-apaar-btn">Edit</button>}</div></div>
+      </div>
       {"medical" in s && <div className="mt-5 rounded-xl border border-rose-100 bg-rose-50/50 p-4 text-sm" data-testid="student-medical"><div className="flex items-center gap-1 text-xs font-semibold text-rose-700"><ShieldCheck className="h-3 w-3" /> Medical (restricted — admin/principal only)</div>{s.medical || "No known conditions"}</div>}
     </Panel>
   );
@@ -220,16 +234,17 @@ export default function StudentProfile() {
       </div>
       <Tabs defaultValue="overview">
         <TabsList className="mb-6 flex h-auto flex-wrap justify-start bg-white p-1">
-          {[["overview", "Overview"], ["personal", "Personal & family"], ["academic", "Academic history"], ["previous", "Previous school"], ["health", "Health & activities"], ["comms", "Communication"]].map(([v, l]) => (
+          {[["overview", "Overview"], ["personal", "Personal & family"], ["academic", "Academic history"], ["previous", "Previous school"], ["health", "Health & activities"], ["certificates", "Certificates"], ["comms", "Communication"]].map(([v, l]) => (
             <TabsTrigger key={v} value={v} data-testid={`profile-tab-${v}`} className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white">{l}</TabsTrigger>
           ))}
         </TabsList>
         <TabsContent value="overview"><Overview s={s} canManage={canManage} reload={mutate} /></TabsContent>
-        <TabsContent value="personal"><Personal s={s} /></TabsContent>
+        <TabsContent value="personal"><Personal s={s} canManage={canManage || has("campus_admin")} reload={mutate} /></TabsContent>
         <TabsContent value="academic"><Academic s={s} /></TabsContent>
         <TabsContent value="previous"><Previous s={s} canManage={canManage} reload={mutate} /></TabsContent>
         <TabsContent value="health" className="grid gap-6 lg:grid-cols-2"><HealthPanel sid={s.id} /><PeriodSummary sid={s.id} /><div className="lg:col-span-2"><ActivitiesPanel sid={s.id} canRecord={canManage || has("teacher")} /></div></TabsContent>
-        <TabsContent value="comms"><Comms s={s} /></TabsContent>
+        <TabsContent value="certificates"><CertificatesPanel sid={s.id} canIssue={canManage || has("campus_admin")} /></TabsContent>
+        <TabsContent value="comms" className="grid gap-6 lg:grid-cols-3"><div className="lg:col-span-2"><Comms s={s} /></div>{(canManage || has("campus_admin")) && <ConsentPanel sid={s.id} />}</TabsContent>
       </Tabs>
     </div>
   );

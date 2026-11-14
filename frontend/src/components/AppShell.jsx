@@ -2,16 +2,27 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import {
   LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText,
-  Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers,
+  Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers, LifeBuoy,
 } from "lucide-react";
 import { useAuth, OFFICE } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useConfig, selectYear } from "@/lib/api";
+import { ROLE_LABEL, STUDENT_READERS } from "@/lib/roles";
 
-const ROLE_LABEL = {
-  institution_admin: "Institution Admin", principal: "Principal", admission_staff: "Admissions",
-  teacher: "Teacher", parent: "Parent", student: "Student", health_officer: "Health Officer",
-};
+function YearPicker() {
+  const { cfg, currentYear } = useConfig();
+  if (!cfg?.academic_years?.length) return null;
+  return (
+    <div className="mx-3 mb-3">
+      <label className="mb-1 block px-1 text-[10px] uppercase tracking-widest text-indigo-300">Academic session</label>
+      <select data-testid="year-picker" value={currentYear?.id || ""} onChange={(e) => selectYear(cfg.tenant.id, e.target.value)}
+        className="h-8 w-full rounded-md border border-white/10 bg-white/10 px-2 text-xs text-white">
+        {cfg.academic_years.map((y) => <option key={y.id} value={y.id} className="text-slate-900">{y.name}{y.is_current ? " (current)" : y.status === "Active" ? " (parallel)" : ""}</option>)}
+      </select>
+    </div>
+  );
+}
 
 function buildNav(user) {
   const r = new Set(user.roles || []);
@@ -26,10 +37,10 @@ function buildNav(user) {
   if (r.size) items.push({ to: "/app/achievements", label: "Achievements", icon: Trophy, id: "achievements" });
   if (r.size) items.push({ to: "/app/principal-desk", label: "Principal's Desk", icon: Megaphone, id: "principal-desk" });
   if (has(...OFFICE)) items.push({ to: "/app/admissions", label: "Admissions", icon: UserPlus, id: "admissions" });
-  if (has(...OFFICE, "teacher", "health_officer")) items.push({ to: "/app/students", label: "Students", icon: Users, id: "students" });
+  if (has(...OFFICE, "teacher", "health_officer", ...STUDENT_READERS)) items.push({ to: "/app/students", label: "Students", icon: Users, id: "students" });
   if (coach) {
     // section-based modules do not apply to coaching institutes
-  } else if (has("institution_admin", "principal", "teacher")) {
+  } else if (has("institution_admin", "principal", "teacher", "campus_admin", "vice_principal")) {
     items.push({ to: "/app/attendance", label: "Attendance", icon: CalendarCheck, id: "attendance" });
     items.push({ to: "/app/leaves", label: "Leave Requests", icon: CalendarOff, id: "leaves" });
     items.push({ to: "/app/exams", label: "Exams & Marks", icon: ClipboardList, id: "exams" });
@@ -40,8 +51,9 @@ function buildNav(user) {
   if (has("institution_admin")) {
     items.push({ to: "/app/setup", label: "Institution Setup", icon: Settings2, id: "setup" });
     items.push({ to: "/app/users", label: "Users & Roles", icon: ShieldCheck, id: "users" });
+    items.push({ to: "/app/support", label: "Biglyp Support", icon: LifeBuoy, id: "support" });
   }
-  if (has("institution_admin", "principal")) items.push({ to: "/app/logs", label: "Logs & Audit", icon: ScrollText, id: "logs" });
+  if (has("institution_admin", "principal", "campus_admin", "external_auditor")) items.push({ to: "/app/logs", label: "Logs & Audit", icon: ScrollText, id: "logs" });
   return items;
 }
 
@@ -58,7 +70,7 @@ function Sidebar({ user, onNav }) {
           data-testid={`nav-${it.id}`}
           className={({ isActive }) =>
             `group flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
-              isActive ? "bg-white text-[#1e1b4b] shadow-sm" : "text-indigo-100/80 hover:bg-white/10 hover:text-white"
+              isActive ? "bg-white text-[#1e1b4b] shadow-sm brand-active" : "text-indigo-100/80 hover:bg-white/10 hover:text-white"
             }`
           }
         >
@@ -78,15 +90,17 @@ export default function AppShell() {
     navigate("/login");
   };
   const side = (
-    <div className="flex h-full flex-col overflow-y-auto bg-[#1e1b4b] py-4">
+    <div className="flex h-full flex-col overflow-y-auto bg-[#1e1b4b] py-4" style={user.tenant?.brand_color ? { "--brand": user.tenant.brand_color } : undefined}>
       <div className="mb-4 px-4"><div className="inline-flex rounded-lg bg-white px-3 py-1.5"><Wordmark /></div></div>
       {user.tenant && (
-        <div className="mx-3 mb-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2" data-testid="tenant-badge">
-          <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-indigo-300"><Building2 className="h-3 w-3" /> Institution</div>
+        <div className="mx-3 mb-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2" data-testid="tenant-badge" style={user.tenant.brand_color ? { borderLeft: `3px solid ${user.tenant.brand_color}` } : undefined}>
+          <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-indigo-300">{user.tenant.logo ? <img src={user.tenant.logo} alt="" className="h-6 w-6 rounded bg-white object-contain p-0.5" data-testid="tenant-logo" /> : <Building2 className="h-3 w-3" />} Institution</div>
           <div className="mt-1 text-sm font-semibold text-white leading-snug">{user.tenant.name}</div>
           <div className="text-xs text-indigo-300">{user.tenant.board} · {user.tenant.code}</div>
+          {user.tenant.motto && <div className="mt-1 text-[11px] italic text-indigo-200" data-testid="tenant-motto">“{user.tenant.motto}”</div>}
         </div>
       )}
+      {user.tenant && <YearPicker />}
       <Sidebar user={user} onNav={() => setOpen(false)} />
       <div className="mx-3 mt-3 flex items-center gap-3 rounded-lg bg-white/5 p-2.5">
         <Avatar className="h-9 w-9">

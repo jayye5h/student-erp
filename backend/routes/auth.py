@@ -22,7 +22,7 @@ async def user_payload(uid):
     u = await db.users.find_one({"user_id": uid}, USER_PROJ)
     t = None
     if u.get("tenant_id"):
-        t = await db.tenants.find_one({"id": u["tenant_id"]}, {"_id": 0, "id": 1, "name": 1, "type": 1, "board": 1, "code": 1, "status": 1})
+        t = await db.tenants.find_one({"id": u["tenant_id"]}, {"_id": 0, "id": 1, "name": 1, "type": 1, "board": 1, "code": 1, "status": 1, "logo": 1, "brand_color": 1, "motto": 1})
     return {k: u.get(k) for k in ("user_id", "email", "name", "picture", "roles", "platform_role", "tenant_id")} | {"tenant": t}
 
 

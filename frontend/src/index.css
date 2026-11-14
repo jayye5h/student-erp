@@ -108,6 +108,7 @@
 .app-main .gap-4 { gap: 0.75rem; }
 .app-main .rounded-2xl { border-radius: 0.75rem; }
 .app-main .rounded-3xl { border-radius: 0.875rem; }
+.brand-active { box-shadow: inset 3px 0 0 var(--brand); }
 
 [data-debug-wrapper="true"] {
     display: contents !important;

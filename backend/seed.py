@@ -361,9 +361,27 @@ async def seed_coaching():
                                                          "records": {sid: rnd.choices(["P", "A", "L"], [85, 10, 5])[0] for sid in roster}}))
 
 
+async def seed_part1():
+    if await db.prospects.find_one({}):
+        return
+    await db.academic_years.update_many({"is_current": True}, {"$set": {"status": "Active"}})
+    await db.prospects.insert_many([
+        {"id": new_id(), "name": "Sunrise Public School", "type": "School", "city": "Nashik", "spoc_name": "Rakesh Jain", "spoc_email": "principal@sunrise.example",
+         "spoc_mobile": "+91 98220 11111", "stage": "Demo", "services": ["Admissions", "SIS"], "notes": "Demo scheduled with management", "next_follow_up": "2026-11-05", "owner": "Seed", "created_at": now_iso()},
+        {"id": new_id(), "name": "Vidya College of Commerce", "type": "College", "city": "Indore", "spoc_name": "Dr. Anjali Rao", "spoc_email": "office@vidya.example",
+         "spoc_mobile": "+91 98260 22222", "stage": "Proposal", "services": ["Full ERP"], "notes": "Proposal sent", "next_follow_up": "2026-11-12", "owner": "Seed", "created_at": now_iso()}])
+    camp = await db.campuses.find_one({"tenant_id": TID}, {"_id": 0})
+    if camp and not await db.users.find_one({"email": "campus@greenfield.demo"}):
+        await db.users.insert_one({**_user("campus@greenfield.demo", "Nisha Kapoor", ["campus_admin"]), "campus_ids": [camp["id"]]})
+    await db.tenants.update_one({"id": TID}, {"$set": {"agreement": {"status": "Signed", "signatory": "Dr. Sunita Kulkarni", "signed_on": "2026-04-01"},
+                                                     "billing": {"setup_fee": 50000, "monthly_fee": 18000, "cycle": "Monthly"}, "data_import": "Done", "comm_tested": True,
+                                                     "compliance": {"dpdpa": True, "rte": True, "ugc_aicte": False, "notes": ""}}})
+
+
 async def seed_all():
     await seed_demo()
     await seed_superadmin()
     await seed_timetable()
     await seed_engagement()
     await seed_coaching()
+    await seed_part1()
