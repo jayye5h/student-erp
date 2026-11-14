@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
   LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText,
   Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers, LifeBuoy,
-  CalendarClock, BookOpen, UserCheck, ImagePlus,
+  CalendarClock, BookOpen, UserCheck, ImagePlus, BookOpenCheck, NotebookPen, Newspaper,
 } from "lucide-react";
 import { useAuth, OFFICE } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
@@ -47,12 +47,17 @@ function buildNav(user) {
     items.push({ to: "/app/exams", label: "Exams & Marks", icon: ClipboardList, id: "exams" });
     items.push({ to: "/app/datesheets", label: "Datesheets", icon: CalendarClock, id: "datesheets" });
     items.push({ to: "/app/syllabus", label: "Syllabus", icon: BookOpen, id: "syllabus" });
+    items.push({ to: "/app/homework", label: "Homework", icon: BookOpenCheck, id: "homework" });
+    items.push({ to: "/app/diary", label: "Student Diary", icon: NotebookPen, id: "diary" });
     items.push({ to: "/app/report-cards", label: "Report Cards", icon: FileText, id: "report-cards" });
   } else if (has("parent", "student")) {
     if (has("parent")) items.push({ to: "/app/leaves", label: "Leave Requests", icon: CalendarOff, id: "leaves" });
     items.push({ to: "/app/datesheets", label: "Datesheets", icon: CalendarClock, id: "datesheets" });
     items.push({ to: "/app/syllabus", label: "Syllabus", icon: BookOpen, id: "syllabus" });
+    items.push({ to: "/app/homework", label: "Homework", icon: BookOpenCheck, id: "homework" });
+    items.push({ to: "/app/diary", label: "Student Diary", icon: NotebookPen, id: "diary" });
   }
+  if (r.size) items.push({ to: "/app/circulars", label: "Circulars", icon: Newspaper, id: "circulars" });
   const nonStaff = ["parent", "student", "alumni"];
   if (!coach && (user.roles || []).some((x) => !nonStaff.includes(x))) {
     items.push({ to: "/app/staff-attendance", label: "Staff Attendance", icon: UserCheck, id: "staff-attendance" });

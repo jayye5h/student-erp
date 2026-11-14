@@ -31,6 +31,9 @@ import Users from "@/pages/Users";
 import Logs from "@/pages/Logs";
 import Timetable from "@/pages/Timetable";
 import { AchievementsPage, OnlineClassesPage, PrincipalDeskPage } from "@/pages/Engage";
+import Homework from "@/pages/Homework";
+import Diary from "@/pages/Diary";
+import Circulars from "@/pages/Circulars";
 import { Loader } from "@/components/common";
 
 function Protected({ children }) {
@@ -74,6 +77,9 @@ function AppRouter() {
         <Route path="coaching" element={<CoachingPage />} />
         <Route path="coaching/:id" element={<BatchDetail />} />
         <Route path="achievements" element={<AchievementsPage />} />
+        <Route path="homework" element={<Homework />} />
+        <Route path="diary" element={<Diary />} />
+        <Route path="circulars" element={<Circulars />} />
         <Route path="online-classes" element={<OnlineClassesPage />} />
         <Route path="principal-desk" element={<PrincipalDeskPage />} />
       </Route>
