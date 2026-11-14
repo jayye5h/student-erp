@@ -255,7 +255,7 @@ async def confirm_ready(p: Principal = Depends(require("users:manage"))):
     return {"ok": True}
 
 
-LOGO_EXT = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg", "image/gif": "gif"}
+LOGO_EXT = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif"}
 
 
 @router.post("/branding/logo")
@@ -273,10 +273,7 @@ async def upload_logo(request: Request, file: UploadFile = File(...), p: Princip
     await db.files.update_many({"tenant_id": p.tenant_id, "kind": "logo", "is_deleted": False}, {"$set": {"is_deleted": True}})
     doc = await r.insert("files", {"path": path, "content_type": ct, "ext": LOGO_EXT[ct], "kind": "logo",
                                    "is_deleted": False, "size": len(data)})
-    base = str(request.base_url).rstrip("/")
-    if base.startswith("http://") and "localhost" not in base and "127.0.0.1" not in base:
-        base = "https://" + base[len("http://"):]
-    url = f"{base}/api/files/{doc['id']}"
+    url = f"/api/files/{doc['id']}"
     await db.tenants.update_one({"id": p.tenant_id}, {"$set": {"logo": url}})
     await audit(p, "branding.logo", "tenant", p.tenant_id, url)
     return {"ok": True, "logo": url}

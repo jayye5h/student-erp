@@ -5,6 +5,12 @@ import { useMemo } from "react";
 export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 export const api = axios.create({ baseURL: API, withCredentials: true });
 
+export const assetUrl = (p) => {
+  if (!p) return "";
+  if (p.startsWith("http") || p.startsWith("data:")) return p;
+  return `${process.env.REACT_APP_BACKEND_URL}${p.startsWith("/") ? "" : "/"}${p}`;
+};
+
 let refreshing = null;
 api.interceptors.response.use(
   (r) => r,

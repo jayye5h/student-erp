@@ -1,6 +1,6 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Printer, UserRound } from "lucide-react";
-import { useApi } from "@/lib/api";
+import { useApi, assetUrl } from "@/lib/api";
 import { Loader, fmtDate } from "@/components/common";
 import { Button } from "@/components/ui/button";
 
@@ -19,10 +19,10 @@ export default function AdmitCard() {
       </div>
       <div className="print-area mx-auto max-w-3xl border-2 border-[#1e1b4b] bg-white p-6 text-slate-900 shadow-xl sm:p-8" data-testid="admit-card-sheet">
         <div className="flex items-center gap-4 border-b-2 border-[#1e1b4b] pb-4">
-          {institution?.logo ? <img src={institution.logo} alt="" className="h-16 w-16 rounded bg-white object-contain" data-testid="admit-logo" /> : null}
+          {institution?.logo ? <img src={assetUrl(institution.logo)} alt="" className="h-16 w-16 rounded bg-white object-contain" data-testid="admit-logo" /> : null}
           <div className="flex-1 text-center">
             <div className="font-display text-2xl font-extrabold uppercase tracking-wide text-[#1e1b4b]">{institution?.name}</div>
-            <div className="text-xs">{[institution?.address, institution?.city].filter(Boolean).join(", ")}{institution?.board && institution.board !== "None" ? ` · ${institution.board}` : ""}</div>
+            <div className="text-xs">{[institution?.address, institution?.city && !(institution?.address || "").includes(institution.city) ? institution.city : null].filter(Boolean).join(", ")}{institution?.board && institution.board !== "None" ? ` · ${institution.board}` : ""}</div>
             {institution?.motto && <div className="text-xs italic">“{institution.motto}”</div>}
           </div>
         </div>
@@ -32,7 +32,7 @@ export default function AdmitCard() {
             {[["Student", student.name], ["Admission no.", student.admission_no || "—"], ["Class", `${student.grade}${student.section ? "-" + student.section : ""}`], ["Roll no.", student.roll_no || "—"], ["Date of birth", student.dob || "—"], ["Parent", student.parent_name || "—"]].map(([l, v]) => <div key={l}><span className="text-slate-500">{l}: </span><b>{v}</b></div>)}
           </div>
           <div className="grid h-24 w-20 shrink-0 place-items-center overflow-hidden rounded border border-slate-400 bg-slate-50">
-            {student.photo ? <img src={student.photo} alt="" className="h-full w-full object-cover" data-testid="admit-photo" /> : <UserRound className="h-8 w-8 text-slate-300" />}
+            {student.photo ? <img src={assetUrl(student.photo)} alt="" className="h-full w-full object-cover" data-testid="admit-photo" /> : <UserRound className="h-8 w-8 text-slate-300" />}
           </div>
         </div>
         <div className="mt-5 overflow-x-auto">
@@ -46,7 +46,10 @@ export default function AdmitCard() {
           </table>
         </div>
         <div className="mt-3 text-[10px] text-slate-500">Candidates must carry this admit card to every paper. Report at least 15 minutes before the scheduled time.</div>
-        <div className="mt-10 flex justify-between text-xs"><span>Candidate's signature</span><span>Principal / Exam Controller</span></div>
+        <div className="mt-12 flex justify-between gap-8 text-xs">
+          <div className="flex-1 border-t border-slate-500 pt-1 text-center">Candidate's signature</div>
+          <div className="flex-1 border-t border-slate-500 pt-1 text-center">Principal / Exam Controller</div>
+        </div>
       </div>
     </div>
   );

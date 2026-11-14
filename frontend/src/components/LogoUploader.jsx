@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { toast } from "sonner";
 import { UploadCloud, Loader2 } from "lucide-react";
-import { api, errMsg } from "@/lib/api";
+import { api, errMsg, assetUrl } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 
 export function LogoUploader({ currentLogo, onUploaded }) {
@@ -34,14 +34,14 @@ export function LogoUploader({ currentLogo, onUploaded }) {
   return (
     <div className="flex items-center gap-4" data-testid="logo-uploader">
       <div className="grid h-20 w-20 place-items-center rounded-xl border border-indigo-100 bg-white">
-        {preview ? <img src={preview} alt="Institution logo" className="h-full w-full rounded-xl object-contain p-1.5" data-testid="logo-preview" /> : <span className="text-[10px] text-slate-400">No logo</span>}
+        {preview ? <img src={assetUrl(preview)} alt="Institution logo" className="h-full w-full rounded-xl object-contain p-1.5" data-testid="logo-preview" /> : <span className="text-[10px] text-slate-400">No logo</span>}
       </div>
       <div>
-        <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" className="hidden" onChange={onFile} data-testid="logo-file-input" />
+        <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={onFile} data-testid="logo-file-input" />
         <Button type="button" onClick={() => ref.current?.click()} disabled={busy} data-testid="logo-upload-btn" className="bg-indigo-600">
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />} Upload logo
         </Button>
-        <p className="mt-1 text-[11px] text-slate-400">PNG, JPG, WEBP, SVG or GIF · under 1 MB</p>
+        <p className="mt-1 text-[11px] text-slate-400">PNG, JPG, WEBP or GIF · under 1 MB</p>
       </div>
     </div>
   );

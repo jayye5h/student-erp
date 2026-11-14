@@ -47,7 +47,7 @@ async def list_units(grade_id: Optional[str] = None, subject_id: Optional[str] =
         gids = [k["current"]["grade_id"] for k in kids if k.get("current")]
         if not gids:
             return []
-        f["grade_id"] = {"$in": gids} if not grade_id else grade_id
+        f["grade_id"] = grade_id if (grade_id and grade_id in gids) else {"$in": gids}
     units = await r.find("syllabus_units", f, sort=[("order", 1), ("created_at", 1)])
     for u in units:
         u["progress"] = _pct(u)

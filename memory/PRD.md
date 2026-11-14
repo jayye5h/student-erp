@@ -51,6 +51,18 @@ Biglyp Ops super admin · Institution admin · Principal · Admission staff · T
 ## Next tasks
 - Decide fee integration contract; add messaging provider; timetable module
 
+## 2026-06 — Part 2: Academics, Datesheets, Admit Cards, Staff, Branding (built + tested)
+- Board-wise grading incl IB (percentage + band) via core.grade_for/pass_mark; report cards wired
+- Syllabus/curriculum (routes/syllabus.py): teachers/admins create units+topics, track status/progress; parents/students strictly view-only, scoped to their child's grade (grade_id widening fixed)
+- Exam datesheets: editor lives inside each exam on Exams & Marks page (DatesheetDialog in Exams.jsx -> PUT /exams/{eid}/datesheet). Dedicated /app/datesheets page; parents/students see only their grade with per-student admit-card links
+- Printable admit cards (/app/admit-card/:eid/:sid): photo, name, class+section, roll/admission no, exam, full datesheet table, institution logo+header, signature lines; print via .print-area/.no-print
+- Staff attendance & leave (/app/staff-attendance, routes/staff.py): managers (institution_admin/principal/hr_staff/campus_admin) mark daily attendance + approve/reject leave (can't approve own); any staff applies leave; approval auto-marks On Leave. Bad dates -> 400
+- Branding (/app/branding): institution_admin & campus_admin upload/replace logo (POST /branding/logo, <1MB, PNG/JPG/WEBP/GIF; SVG dropped for XSS safety). Logo stored as RELATIVE /api/files/{id} and resolved client-side via assetUrl() against REACT_APP_BACKEND_URL (fixes internal-host 403). Non-admins redirected from /app/branding
+- Branding fix: browser title now "Biglyp ERP"; sidebar wordmark Biglyp; logo renders via assetUrl in AppShell/AdmitCard/CertificatePrint/LogoUploader
+- Tested iteration_7: 7/7 logins, tenant isolation (apex can't see greenfield), no ObjectId leaks, all 6 flows pass; 3 backend fails fixed & re-verified (logo URL, syllabus widening, leave bad-date 400)
+- Known low-pri remaining: syllabus _can_manage matches subject only (teacher sees status controls on non-taught subjects -> backend 403 toast); no datesheet draft/publish state; no staff leave withdraw; staff attendance defaults unmarked to "Present" in selects; campus_admin leave decisions not campus-scoped
+- EXCLUDED by user: fees/payments of any kind
+
 ## 2026-10-20 — 44-point audit follow-up fixes
 - Enrolment roll no = highest roll in section + 1 (no duplicates); re-admission closes the old active enrolment
 - Period-wise attendance has its own section picker (teachers can mark subject sections they teach)

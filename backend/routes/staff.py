@@ -119,9 +119,13 @@ async def apply_leave(body: StaffLeaveIn, p: Principal = Depends(current_princip
         raise HTTPException(403, "Only staff can apply for leave")
     if body.type not in LEAVE_TYPES:
         raise HTTPException(400, "Invalid leave type")
-    if body.to_date < body.from_date:
+    try:
+        start, end = date.fromisoformat(body.from_date), date.fromisoformat(body.to_date)
+    except ValueError:
+        raise HTTPException(400, "Invalid date; use YYYY-MM-DD")
+    if end < start:
         raise HTTPException(400, "End date is before start date")
-    days = (date.fromisoformat(body.to_date) - date.fromisoformat(body.from_date)).days + 1
+    days = (end - start).days + 1
     lv = await r.insert("staff_leaves", {"user_id": p.user_id, "name": p.name, "from_date": body.from_date,
                                          "to_date": body.to_date, "days": days, "type": body.type, "reason": body.reason,
                                          "status": "Pending", "applied_at": now_iso()})
@@ -135,6 +139,8 @@ async def decide_leave(lid: str, body: StaffLeaveDecide, p: Principal = Depends(
     if not can_manage(p):
         raise HTTPException(403, "Not allowed")
     lv = await r.get("staff_leaves", lid)
+    if lv["user_id"] == p.user_id:
+        raise HTTPException(400, "You cannot decide your own leave request")
     if body.status not in ("Approved", "Rejected"):
         raise HTTPException(400, "Invalid decision")
     if lv["status"] != "Pending":

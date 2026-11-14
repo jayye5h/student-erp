@@ -102,15 +102,19 @@ function DatesheetDialog({ exam, cfg, onDone }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState({});
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const subs = cfg.subjects.filter((s) => (s.grade_ids || []).includes(exam.grade_id));
   useEffect(() => {
-    if (!open) return;
+    if (!open) { setLoaded(false); return; }
     api.get(`/exams/${exam.id}/datesheet`).then(({ data }) => {
       setRows(Object.fromEntries((data.entries || []).map((e) => [e.subject_id, { date: e.date || "", time: e.time || "", duration_min: e.duration_min || "", room: e.room || "" }])));
-    }).catch((e) => toast.error(errMsg(e)));
+      setLoaded(true);
+    }).catch((e) => { toast.error(errMsg(e)); setLoaded(true); });
   }, [open, exam.id]);
   const set = (sid, patch) => setRows((r) => ({ ...r, [sid]: { ...(r[sid] || {}), ...patch } }));
   const save = async () => {
+    const dropped = Object.values(rows).filter((v) => !v.date && (v.time || v.room || v.duration_min)).length;
+    if (dropped) toast.warning(`${dropped} subject(s) have a time or room but no date and will be skipped.`);
     setBusy(true);
     try {
       const entries = Object.entries(rows).filter(([, v]) => v.date).map(([subject_id, v]) => ({ subject_id, date: v.date, time: v.time || "", duration_min: Number(v.duration_min) || 0, room: v.room || "" }));
@@ -129,7 +133,7 @@ function DatesheetDialog({ exam, cfg, onDone }) {
       <DialogTrigger asChild><button data-testid={`exam-datesheet-${exam.id}`} className="rounded-lg p-1.5 text-slate-500 hover:bg-indigo-50" aria-label="Edit datesheet"><CalendarClock className="h-4 w-4" /></button></DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader><DialogTitle>Datesheet · {exam.name}</DialogTitle></DialogHeader>
-        {subs.length === 0 ? <Empty text="No subjects configured for this grade" /> : (
+        {subs.length === 0 ? <Empty text="No subjects configured for this grade" /> : !loaded ? <Loader /> : (
           <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
             {subs.map((s) => {
               const v = rows[s.id] || {};
@@ -145,7 +149,7 @@ function DatesheetDialog({ exam, cfg, onDone }) {
             })}
           </div>
         )}
-        <Button data-testid={`ds-save-${exam.id}`} onClick={save} disabled={busy || subs.length === 0} className="bg-indigo-600">{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Save datesheet</Button>
+        <Button data-testid={`ds-save-${exam.id}`} onClick={save} disabled={busy || !loaded || subs.length === 0} className="bg-indigo-600">{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Save datesheet</Button>
       </DialogContent>
     </Dialog>
   );

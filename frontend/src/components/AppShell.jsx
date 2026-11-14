@@ -8,7 +8,7 @@ import {
 import { useAuth, OFFICE } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useConfig, selectYear } from "@/lib/api";
+import { useConfig, selectYear, assetUrl } from "@/lib/api";
 import { ROLE_LABEL, STUDENT_READERS } from "@/lib/roles";
 
 function YearPicker() {
@@ -104,7 +104,7 @@ export default function AppShell() {
       <div className="mb-4 px-4"><div className="inline-flex rounded-lg bg-white px-3 py-1.5"><Wordmark /></div></div>
       {user.tenant && (
         <div className="mx-3 mb-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2" data-testid="tenant-badge" style={user.tenant.brand_color ? { borderLeft: `3px solid ${user.tenant.brand_color}` } : undefined}>
-          <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-indigo-300">{user.tenant.logo ? <img src={user.tenant.logo} alt="" className="h-6 w-6 rounded bg-white object-contain p-0.5" data-testid="tenant-logo" /> : <Building2 className="h-3 w-3" />} Institution</div>
+          <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-indigo-300">{user.tenant.logo ? <img src={assetUrl(user.tenant.logo)} alt="" className="h-6 w-6 rounded bg-white object-contain p-0.5" data-testid="tenant-logo" /> : <Building2 className="h-3 w-3" />} Institution</div>
           <div className="mt-1 text-sm font-semibold text-white leading-snug">{user.tenant.name}</div>
           <div className="text-xs text-indigo-300">{[user.tenant.board !== "None" && user.tenant.board, user.tenant.code].filter(Boolean).join(" · ")}</div>
           {user.tenant.motto && <div className="mt-1 text-[11px] italic text-indigo-200" data-testid="tenant-motto">“{user.tenant.motto}”</div>}

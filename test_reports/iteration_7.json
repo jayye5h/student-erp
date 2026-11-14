@@ -1,0 +1,49 @@
+{
+  "summary": "Part 2 tested end to end: datesheets, admit cards, syllabus, staff attendance and leave, branding logo, tenant isolation and ObjectId leaks. I wrote 33 backend pytest cases: 30 pass, 3 fail. I ran 6 Playwright flows: admin datesheet editor, office datesheets with grade filter, parent/student datesheets and admit card, teacher syllabus CRUD with parent view-only, staff attendance and leave approve flow, campus-admin logo upload. CRITICAL: an uploaded logo never displays anywhere (sidebar, admit card, Branding preview). The backend saves the logo URL under an internal cluster host, and that host returns 403 to browsers. Everything else works. All 7 demo logins work, no ObjectId leaks were found, and admin@apex.demo cannot see or edit any Greenfield exams, datesheets, syllabus, staff or leaves.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/branding/logo", "issue": "The stored logo URL is built from request.base_url, which is the internal ingress host: https://biglyp-suite.cluster-6.preview.emergentcf.cloud/api/files/{id}. Browsers get a 403 HTML page from that host. The same /api/files/{id} path works on the public REACT_APP_BACKEND_URL host. Result: every uploaded logo shows as a broken image (naturalWidth 0) in the sidebar, admit card and Branding preview.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/syllabus?grade_id=X", "issue": "Parents and students can widen their scope. When grade_id is passed, syllabus.py line 50 sets f['grade_id'] = grade_id without checking it is one of their children's grades. Reproduced: student@greenfield.demo can see Class 8 units with ?grade_id=adef1f1308ca. (GET /datesheets handles this correctly and ignores the parameter.)"},
+      {"endpoint": "POST /api/staff/leaves", "issue": "A bad date format (e.g. from_date='abc') returns 500 because date.fromisoformat raises ValueError. It should be 400/422. POST /staff/attendance and PUT /exams/{eid}/datesheet do not validate date strings either."},
+      {"endpoint": "POST /api/branding/logo", "issue": "SVG files are accepted and served publicly from the app origin with Content-Type image/svg+xml. A malicious SVG containing script could become stored XSS. Consider dropping SVG or serving it with Content-Disposition/CSP."},
+      {"endpoint": "syllabus _can_manage", "issue": "A teacher can manage a subject's syllabus for every grade if they teach that subject in any section. The check matches subject_id only, not grade or section."},
+      {"endpoint": "POST /api/staff/leaves/{id}/decide", "issue": "A manager can approve their own leave. A campus_admin can see and decide leaves for staff on all campuses (no campus scoping)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Logo display (AppShell sidebar, AdmitCard, LogoUploader preview)", "issue": "Broken image after upload, caused by the backend logo URL bug above.", "selector": "[data-testid='admit-logo'], [data-testid='logo-preview']", "priority": "HIGH"},
+      {"component": "DatesheetDialog (Exams.jsx)", "issue": "Race condition: inputs can be edited before GET /exams/{id}/datesheet resolves. The fetch then calls setRows and wipes what the user typed. In testing, the English date typed right after opening was lost. Rows with no date are also dropped silently on save (time, duration and room are discarded without warning). Fix: disable inputs until loaded, or merge the fetched values with existing edits.", "selector": "[data-testid^='ds-date-']", "priority": "MEDIUM"},
+      {"component": "Branding route", "issue": "/app/branding has no role guard. A teacher can open it and sees the upload button; the backend correctly returns 403 on upload. Redirect non-admins.", "selector": "[data-testid='logo-upload-btn']", "priority": "LOW"},
+      {"component": "Syllabus", "issue": "Teachers see status selects and delete buttons on every unit, including subjects they do not teach. The backend returns 403, so the UI shows controls that only produce error toasts.", "selector": "[data-testid^='unit-status-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admit card", "issues": ["No drawn signature lines: only the labels \"Candidate's signature\" and \"Principal / Exam Controller\" appear; add border-top lines above them", "The address shows the city twice: 'Pune 411045, Pune'", "Student photo is always a placeholder because no seeded student has photo/photo_url"]},
+      {"screen": "Staff attendance", "issues": ["Unmarked staff default to 'Present' in the selects, so an unmarked day looks the same as a marked one. Show a 'Not marked' state.", "todayISO uses the UTC toISOString date, which is wrong for IST users before 05:30"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter7_part2_academics_staff.py", "/app/test_reports/pytest/pytest_iter7.xml"],
+  "action_items": [
+    "CRITICAL: Fix the logo URL in routes/institution.py upload_logo. Store a relative path ('/api/files/{id}') and have the frontend prefix it with REACT_APP_BACKEND_URL, or build the URL from the X-Forwarded-Host header. Also migrate any existing tenant.logo values that point at the internal cluster host.",
+    "syllabus.py list_units: for parents/students, only apply the grade_id param if it is in their children's grades (gids)",
+    "staff.py apply_leave: validate ISO dates and return 400 instead of 500",
+    "Exams.jsx DatesheetDialog: stop the load race from overwriting user edits; warn when a row has time or room but no date",
+    "Guard the /app/branding route on the frontend to institution_admin/campus_admin",
+    "Optional: draw the admit card signature lines, fix the duplicate city, consider dropping SVG logo uploads"
+  ],
+  "critical_code_review_comments": [
+    "institution.py upload_logo: building absolute URLs from request.base_url behind the k8s ingress is unreliable and causes the critical bug",
+    "There is no publish/draft concept for datesheets: as soon as the admin saves, parents can see the schedule. The UI copy says 'Published exam schedules'.",
+    "staff.py: there is no delete/cancel endpoint for leave requests, so staff cannot withdraw a pending leave"
+  ],
+  "updated_files": ["/app/backend/tests/test_iter7_part2_academics_staff.py"],
+  "success_rate": {"backend": "91% (30/33)", "frontend": "90% (all flows work except logo display)"},
+  "seed_data_creation": "None left behind. I set temporary datesheets on Greenfield exams 691165a99666 and 3c0e905f782f and removed them afterwards (both had no datesheet before). TEST_ syllabus units were deleted through the API. My TEST_ staff leaves and the staff_attendance rows for dates 2030-01-07, 2030-02-04/05, 2030-03-04 and 2030-04-08..10 were deleted by id/date. The tenant logo was unset again and my uploaded logo files were marked is_deleted (Greenfield had no logo before).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && pytest tests/test_iter7_part2_academics_staff.py -n 0. The tests are order-dependent within classes, and the module fixture restores datesheets on exit. Key ids: G10 exam Mid-Term 691165a99666, G9 Mid-Term 3c0e905f782f, G8 UT1 fc45f7eb8937; Aarav (10-A) stu_abb77187c912, Myra (9-A) stu_5d567ba0b979; Class 10 grade 954c74c7c199. There is a second 'Aarav Mehta' in Class 8 (stu_c4baafe98fbe) who is not the parent's child. The 3 expected failures until fixed: syllabus grade_id widening, leave bad-date 500, logo URL 403.",
+  "rca of the issue": "Logo 403 root cause: upload_logo creates url = f'{request.base_url}/api/files/{id}'. Behind the Kubernetes ingress, request.base_url is the internal host biglyp-suite.cluster-6.preview.emergentcf.cloud, not the public biglyp-suite.preview.emergentagent.com. Reproduced: curl to the stored URL gives 403 HTML; curl to the public host with the same path gives 200 image/png. Mitigation: store a relative '/api/files/{id}' path or use the X-Forwarded-Host header."
+}

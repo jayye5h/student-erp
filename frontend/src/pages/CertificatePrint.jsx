@@ -1,6 +1,6 @@
 import { useParams } from "react-router-dom";
 import { Printer } from "lucide-react";
-import { useApi } from "@/lib/api";
+import { useApi, assetUrl } from "@/lib/api";
 import { Loader, Empty, fmtDate } from "@/components/common";
 import { Button } from "@/components/ui/button";
 
@@ -16,7 +16,7 @@ export default function CertificatePrint() {
       <div className="mb-3 flex justify-end print:hidden"><Button onClick={() => window.print()} className="bg-indigo-600" data-testid="cert-print-btn"><Printer className="mr-2 h-4 w-4" /> Print</Button></div>
       <div className="mx-auto max-w-3xl bg-white p-10 shadow-sm print:shadow-none" style={{ border: `6px double ${color}` }} data-testid="certificate-doc">
         <div className="flex items-center gap-4 border-b pb-4" style={{ borderColor: color }}>
-          {i.logo && <img src={i.logo} alt="" className="h-16 w-16 object-contain" />}
+          {i.logo && <img src={assetUrl(i.logo)} alt="" className="h-16 w-16 object-contain" />}
           <div className="flex-1 text-center">
             <div className="text-2xl font-extrabold" style={{ color }}>{i.name}</div>
             <div className="text-xs text-slate-600">{i.address}</div>
