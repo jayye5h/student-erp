@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 5 retested the 50-student demo data and the fixes from iteration 4. New suite test_iter5_demo_data_fixes.py: 18 of 19 passed. The iteration 4 regression suite passed 33 of 33. UI checks passed: dashboard shows 50 students, the Students list has 50 rows, Personal tab fields are all filled (checked on Bhavya Jadhav), Academic history shows attendance and monthly rows, Health tab shows the 2026-27 record and an activity, new students' marks appear in the Exams grid, Staff IDs EMP0001-EMP0013 show in Users, the Message templates body is prefilled for attendance.absent, the Apex sidebar no longer shows 'None', and the teacher, family and campus dashboards load. The one failure: the 10 Class 8-A students (2 new and 8 existing) have no current-year marks, because the only Class 8 2026-27 exam (Unit Test 1) has zero marks.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "demo data / exams", "issue": "Class 8-A (10 students, including new GISPUN/2026/0049 Yuvraj Jadhav and 0054 Aarohi Jadhav) has no 2026-27 marks. enrich_demo only copies subjects already present in db.marks for an exam, and Class 8 Unit Test 1 has 0 marks, so the Exams grid and report cards for 8-A are empty."},
+      {"endpoint": "demo data / attendance", "issue": "Current-year attendance only covers 39 days (2026-09-08 to 2026-10-23), not 'since 2026-04-06'. Today is 2026-11-14, so the admin and campus dashboards show an empty 'Attendance trend (3 weeks)' chart and Attendance today '—'. New students have records on all 39 dates, but existing students have 36-38, so new students also have rows on days their section was never marked."},
+      {"endpoint": "/api/dashboard/admin (campus admin)", "issue": "Students and sections are now scoped correctly (TEST campus admin with no sections saw 0/0). Staff, parents, attendance_today, trend, funnel, leaves and report-card counts are still tenant-wide."},
+      {"endpoint": "scripts/enrich_demo.py", "issue": "Staff IDs are numbered from 1 only for users without a staff_id, and the counter is then set to that count. A tenant that already has some EMP ids would get duplicates. Parent emails are generated as firstname.lastname@example.com, so different families share one (e.g. aditya.mehta@example.com for Yash Mehta 10-B and Aarav Mehta 8-A)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Student profile Overview", "issues": ["Overview shows no attendance %. It is only on the Academic history tab."]},
+      {"screen": "Users & Roles", "issues": ["Users list is not sorted by Staff ID or name (EMP0004, EMP0008, EMP0012, ...)."]},
+      {"screen": "Message templates", "issues": ["After Save the body is cleared to '' and not prefilled again with the suggestion for the selected event."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter5_demo_data_fixes.py", "/app/backend/tests/test_iter4_ops_institution.py", "/app/test_reports/pytest/iter5_results.xml"],
+  "action_items": [
+    "Seed 2026-27 Class 8 Unit Test 1 marks for all of 8-A, or have enrich_demo use the grade's subjects/assignments when an exam has no marks yet.",
+    "Extend demo attendance to the actual school days from 2026-04-06 to today, for all sections, so the trend chart, today's attendance and monthly tables have data. Only create rows for new students on dates their section was marked.",
+    "Optional: scope the remaining campus-admin dashboard counts (staff, attendance_today, trend, leaves, report cards).",
+    "Optional: show attendance % on the profile Overview, sort Users by Staff ID, and prefill the template body again after save."
+  ],
+  "critical_code_review_comments": [
+    "config._check_year: the fix is correct. Validation now runs before update_many clears is_current. POST and PUT both checked.",
+    "platform.update_crm: keeps legacy subscriptions that are already on the tenant, and returns 400 for non-object spoc/compliance/agreement/billing. Correct.",
+    "birthdays._recipient: returns None for @example.com, .demo and .example, and the record is stored as status 'skipped'. Correct.",
+    "enrich_demo: idempotent via tenant.demo_enriched. Leaves are inserted only on the first run. The student_id counter is set to len(all_students), which assumes STU codes are 1..N."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter5_demo_data_fixes.py"],
+  "success_rate": {"backend": "95% (18/19 new + 33/33 regression)", "frontend": "100% of scoped UI checks"},
+  "seed_data_creation": "None kept. Temporary TEST_ teacher, TEST_ campus admin, TEST_ campus, TEST_2027-28 academic year and a TEST_ birthday student (plus its birthday_emails row) were created and then removed. Tenants, academic years and counters were restored from a snapshot. The 50 demo students were not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest tests/test_iter5_demo_data_fixes.py -n0 (snapshots and restores tenants, years and counters). New students are GISPUN/2026/0046-0055. The staff_id counter is at 13. Current attendance dates are 2026-09-08 to 2026-10-23 only. The campus admin dashboard page has no <main> element, so wait on body or a testid."
+}

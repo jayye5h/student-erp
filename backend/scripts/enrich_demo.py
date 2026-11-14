@@ -58,6 +58,53 @@ def profile(s):
 
 
 async def main():
+    await enrich_v1()
+    await enrich_v2()
+
+
+async def enrich_v2():
+    t = await db.tenants.find_one({"id": TID})
+    if not t or t.get("demo_enriched_v2"):
+        return
+    ay = await db.academic_years.find_one({"tenant_id": TID, "is_current": True})
+    students = await db.students.find({"tenant_id": TID, "status": "Active"}, {"_id": 0}).to_list(500)
+    seen = {}
+    for s in students:
+        e = (s.get("parent_email") or "").lower()
+        if e.endswith("@example.com"):
+            base = e.split("@")[0]
+            seen[base] = seen.get(base, 0) + 1
+            if seen[base] > 1:
+                await db.students.update_one({"id": s["id"]}, {"$set": {"parent_email": f"{base}{seen[base]}@example.com"}})
+    for ex in await db.exams.find({"tenant_id": TID, "academic_year_id": ay["id"]}).to_list(50):
+        subs = [x["id"] for x in await db.subjects.find({"tenant_id": TID, "grade_ids": ex["grade_id"]}).to_list(50)] or \
+            [x["id"] for x in await db.subjects.find({"tenant_id": TID}).to_list(50)]
+        mx = ex.get("max_marks", 25)
+        for s in [x for x in students if x["current"]["grade_id"] == ex["grade_id"]]:
+            have = set(await db.marks.distinct("subject_id", {"tenant_id": TID, "exam_id": ex["id"], "student_id": s["id"]}))
+            ms = [{"id": new_id(), "tenant_id": TID, "exam_id": ex["id"], "subject_id": su, "student_id": s["id"], "section_id": s["current"]["section_id"],
+                   "marks": round(mx * rnd.uniform(0.45, 0.98)), "absent": False, "entered_by": "Seed", "entered_at": now_iso()} for su in subs if su not in have]
+            if ms:
+                await db.marks.insert_many(ms)
+    d, end = date(2026, 4, 6), date.today() - timedelta(days=1)
+    days = []
+    while d <= end:
+        if d.weekday() < 5 and not (date(2026, 5, 1) <= d <= date(2026, 6, 7)):
+            days.append(d.isoformat())
+        d += timedelta(days=1)
+    for s in students:
+        have = set(await db.attendance.distinct("date", {"tenant_id": TID, "student_id": s["id"]}))
+        start = max(s.get("admission_date") or "2026-04-06", "2026-04-06")
+        recs = [{"id": new_id(), "tenant_id": TID, "student_id": s["id"], "date": x, "status": rnd.choices(["Present", "Absent", "Late"], [91, 5, 4])[0],
+                 "section_id": s["current"]["section_id"], "academic_year_id": ay["id"], "marked_by": "Seed", "marked_at": now_iso(), "note": ""}
+                for x in days if x not in have and x >= start]
+        if recs:
+            await db.attendance.insert_many(recs)
+    await db.tenants.update_one({"id": TID}, {"$set": {"demo_enriched_v2": True}})
+    print("v2 enrichment done", len(days), "school days")
+
+
+async def enrich_v1():
     t = await db.tenants.find_one({"id": TID})
     if not t or t.get("demo_enriched"):
         print("nothing to do")
