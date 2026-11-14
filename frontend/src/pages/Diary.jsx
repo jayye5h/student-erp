@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2, Check, NotebookPen } from "lucide-react";
 import { useApi, api, errMsg, useConfig } from "@/lib/api";
@@ -16,11 +16,12 @@ const CAT_TONE = {
   "Reminder": "bg-emerald-50 text-emerald-700",
 };
 
-function NewEntry({ cfg, categories, onDone }) {
+function NewEntry({ cfg, scope, categories, onDone }) {
   const [open, setOpen] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
   const blank = { section_id: "", date: today, category: categories[0], title: "", content: "", subject_id: "" };
   const [f, setF] = useState(blank);
+  const sections = scope ? cfg.sortedSections.filter((s) => scope.secIds.includes(s.id)) : cfg.sortedSections;
   const submit = async () => {
     try {
       await api.post("/diary", { ...f, subject_id: f.subject_id === "none" ? "" : f.subject_id });
@@ -34,7 +35,7 @@ function NewEntry({ cfg, categories, onDone }) {
       <DialogContent>
         <DialogHeader><DialogTitle>Add diary entry</DialogTitle></DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Section"><Select value={f.section_id} onValueChange={(v) => setF({ ...f, section_id: v })}><SelectTrigger data-testid="diary-section"><SelectValue placeholder="Section" /></SelectTrigger><SelectContent>{cfg.sortedSections.map((s) => <SelectItem key={s.id} value={s.id}>{cfg.sectionLabel(s.id)}</SelectItem>)}</SelectContent></Select></Field>
+          <Field label="Section"><Select value={f.section_id} onValueChange={(v) => setF({ ...f, section_id: v })}><SelectTrigger data-testid="diary-section"><SelectValue placeholder="Section" /></SelectTrigger><SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{cfg.sectionLabel(s.id)}</SelectItem>)}</SelectContent></Select></Field>
           <Field label="Date"><Input data-testid="diary-date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
           <Field label="Category"><Select value={f.category} onValueChange={(v) => setF({ ...f, category: v })}><SelectTrigger data-testid="diary-category"><SelectValue /></SelectTrigger><SelectContent>{categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></Field>
           <Field label="Subject (optional)"><Select value={f.subject_id || "none"} onValueChange={(v) => setF({ ...f, subject_id: v })}><SelectTrigger data-testid="diary-subject"><SelectValue placeholder="—" /></SelectTrigger><SelectContent><SelectItem value="none">—</SelectItem>{cfg.subjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></Field>
@@ -84,24 +85,34 @@ function EntryCard({ e, cfg, isStaff, isFamily, reload }) {
 export default function Diary() {
   const { cfg: raw, isLoading, sortedSections, sectionLabel, subjectName, gradeName } = useConfig();
   const cfg = raw ? { ...raw, sortedSections, sectionLabel, subjectName, gradeName } : null;
-  const { has } = useAuth();
-  const isStaff = has("institution_admin", "principal", "vice_principal", "campus_admin", "teacher");
+  const { has, user } = useAuth();
+  const isAdmin = has("institution_admin", "principal", "vice_principal", "campus_admin");
+  const isStaff = isAdmin || has("teacher");
   const isFamily = has("parent", "student") && !isStaff;
+  const isTeacherOnly = has("teacher") && !isAdmin;
+  const scope = useMemo(() => {
+    if (!raw || !isTeacherOnly) return null;
+    const asg = (raw.assignments || []).filter((a) => a.teacher_id === user?.user_id);
+    const classSecs = (raw.sections || []).filter((s) => s.class_teacher_id === user?.user_id).map((s) => s.id);
+    const secIds = [...new Set([...asg.map((a) => a.section_id), ...classSecs])];
+    return { secIds };
+  }, [raw, isTeacherOnly, user]);
   const [section, setSection] = useState("");
   const qs = section ? `?section_id=${section}` : "";
   const { data, mutate } = useApi(`/diary${qs}`);
   if (isLoading || !cfg) return <Loader />;
   const categories = data?.categories || ["Homework summary"];
+  const filterSections = scope ? cfg.sortedSections.filter((s) => scope.secIds.includes(s.id)) : cfg.sortedSections;
   return (
     <div>
       <PageHeader eyebrow="Daily diary" title={<span className="inline-flex items-center gap-2"><NotebookPen className="h-5 w-5 text-indigo-500" /> Student diary</span>}
         subtitle={isStaff ? "Share homework summaries, notes, remarks and reminders with parents." : "Daily updates from your class and subject teachers."}
-        actions={isStaff && <NewEntry cfg={cfg} categories={categories} onDone={mutate} />} />
+        actions={isStaff && <NewEntry cfg={cfg} scope={scope} categories={categories} onDone={mutate} />} />
       {isStaff && (
         <div className="mb-4 flex flex-wrap gap-3">
           <Select value={section || "all"} onValueChange={(v) => setSection(v === "all" ? "" : v)}>
             <SelectTrigger data-testid="diary-section-filter" className="h-10 w-48 bg-white"><SelectValue placeholder="All sections" /></SelectTrigger>
-            <SelectContent><SelectItem value="all">All sections</SelectItem>{cfg.sortedSections.map((s) => <SelectItem key={s.id} value={s.id}>{cfg.sectionLabel(s.id)}</SelectItem>)}</SelectContent>
+            <SelectContent><SelectItem value="all">All sections</SelectItem>{filterSections.map((s) => <SelectItem key={s.id} value={s.id}>{cfg.sectionLabel(s.id)}</SelectItem>)}</SelectContent>
           </Select>
         </div>
       )}

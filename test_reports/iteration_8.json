@@ -1,0 +1,51 @@
+{
+  "summary": "Part 3 Phase 1 (Homework, Student Diary, Circulars, Notifications feed, Uploads) tested end-to-end. Backend: 20 pytest cases, 18 pass. Frontend: teacher assign-homework / diary / circular publish + evaluation (marks validation toast, close/reopen), parent submit / acknowledge / mark-read, and admin views all work with no runtime crashes (the cfg/useConfig fix is good). Two backend gaps: uploaded files can be fetched without auth, and read_count is shown to non-admins.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/files/{id}", "issue": "Uploaded homework and circular attachments are served without any auth or tenant check (routes/institution.py serve_file, files_public router, Cache-Control: public). Anyone with the URL can fetch the file, including logged-out users and other tenants. The review request says files must be auth-scoped.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/circulars", "issue": "read_count is returned to parents, students and teachers. Only the 'reads' array is removed. The requirement says read_count is visible to admins only."},
+      {"endpoint": "POST /api/homework/{id}/evaluate", "issue": "When max_marks is null, any marks are accepted, including negative numbers. The evaluation notification also uses event 'homework.assigned' instead of a separate event such as 'homework.evaluated'."},
+      {"endpoint": "PATCH /api/homework/{id}", "issue": "Body is a raw dict with no Pydantic validation. max_marks and due_date are stored unchecked, for example a string or a negative number."},
+      {"endpoint": "POST /api/homework, POST /api/diary", "issue": "due_date and date are not checked as ISO dates. The late check compares strings, so a badly formatted date breaks the late flag."},
+      {"endpoint": "DELETE /api/circulars/{id}", "issue": "Authorship is checked by comparing c['author'] == p.name. Two staff members with the same name could delete each other's circulars. Store and compare author_id (user_id) instead."},
+      {"endpoint": "GET /api/circulars (_audience_filter)", "issue": "campus_admin and vice_principal can create circulars for parents, students, grades or sections, but their list only shows all/staff circulars. They cannot see or delete what they published. Also k['current']['grade_id'] raises KeyError if a linked student has no 'current'."},
+      {"endpoint": "POST /api/uploads", "issue": "The file type is trusted from the client-sent content-type, with no magic-byte check. The whole body is read into memory before the 5 MB check."},
+      {"endpoint": "GET /api/notifications/feed", "issue": "The category param goes into $regex without re.escape."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Teacher assign homework / diary / circular", "issue": "The Section, Subject and Grade dropdowns list every section, subject and grade in the tenant, not only the ones the teacher teaches. A teacher can pick 10-B or Science and then gets a 403 toast. Filter these lists for teacher-only users.", "affected_selectors": ["[data-testid=hw-section]", "[data-testid=hw-subject]", "[data-testid=diary-section]", "[data-testid^=circular-target-]"]},
+      {"flow": "Teacher circulars", "issue": "A teacher who authored a circular sees no delete button, even though the backend allows the author to delete it.", "affected_selectors": ["[data-testid^=circular-del-]"]}
+    ],
+    "design_issues": [
+      {"screen": "Homework / Diary / Circulars", "issues": ["Content cards are limited to about 560px while the header action button sits at the far right of a 1920px viewport. This leaves a large empty area. Widen the list or use a grid.", "Native browser date inputs are used (hw-due, diary-date, circular-from/to) instead of the shadcn Calendar/Popover date picker.", "Diary default date uses new Date().toISOString(), which is the UTC date. For IST users before 05:30 it defaults to yesterday."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter8_part3_learning_comms.py", "/app/test_reports/pytest/iter8.xml"],
+  "action_items": [
+    "Require auth and tenant scoping on GET /api/files/{id}, or use signed/expiring URLs for upload kind files. Keep the public route only for branding logos.",
+    "Remove read_count from the /api/circulars response for non-admin roles.",
+    "Validate marks >= 0 even when max_marks is null. Validate the PATCH /homework body with Pydantic. Validate ISO date formats.",
+    "Store author_id on circulars and use it for delete authorization. Show the delete button to the authoring teacher.",
+    "Let campus_admin and vice_principal see the circulars they published. Guard against students with no 'current'.",
+    "Frontend: limit the teacher's section, subject and grade options to the classes they teach.",
+    "Replace native date inputs with the shadcn date picker. Widen the list layout."
+  ],
+  "critical_code_review_comments": [
+    "learning.py: list_homework runs one homework_submissions query per homework (N+1, up to 500 rows). For family users it also runs a _my_children query per homework. Batch these with $in.",
+    "learning.py submit_homework: an admin or the owning teacher can submit for any student_id, even one outside the homework's section. Check that the student is in hw.section_id.",
+    "comms.py create_circular: the target_ids for admin are not checked against the tenant's grades and sections.",
+    "uploads.py: uploaded files have no delete or cleanup path."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter8_part3_learning_comms.py"],
+  "success_rate": {"backend": "90% (18/20)", "frontend": "100% of requested flows"},
+  "test_credentials": "From /app/memory/test_credentials.md: teacher, admin, parent and student @greenfield.demo, and admin@apex.demo, all with Demo@1234",
+  "seed_data_creation": "None. All TEST_ homework, diary entries and circulars were deleted by id afterwards. A few TEST_*.png and TEST_*.pdf records remain in the files collection because there is no delete endpoint.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Section IDs: 10-A 36ac98685a5f, 10-B f3dbbfc1c3b0, 9-A 92492e0ae8ff, 9-B 395ecace3525. Grades: G10 954c74c7c199, G9 03f45c5dee84, G8 adef1f1308ca. Maths 9950faec1f1a, Science 8c7366c5ef68. Students: Aarav stu_abb77187c912 (10-A), Myra stu_5d567ba0b979 (9-A), Krish stu_0523d5b8993b (10-A, not the parent's child). The container clock is Nov 2026. Expected failures in the test file: test_read_count_hidden_from_non_admin and test_file_auth_scoped."
+}

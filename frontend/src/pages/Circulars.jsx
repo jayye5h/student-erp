@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2, Megaphone, CheckCheck } from "lucide-react";
 import { useApi, api, errMsg, useConfig } from "@/lib/api";
@@ -14,13 +14,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 const AUD_LABEL = { all: "Everyone", staff: "Staff", parents: "All parents", students: "All students", grade: "Grades", section: "Sections" };
 
-function NewCircular({ cfg, isTeacher, onDone }) {
+function NewCircular({ cfg, isTeacher, scope, onDone }) {
   const [open, setOpen] = useState(false);
   const blank = { title: "", content: "", from_date: "", to_date: "", audience: isTeacher ? "section" : "all", target_ids: [] };
   const [f, setF] = useState(blank);
   const [attachments, setAttachments] = useState([]);
   const audiences = isTeacher ? ["grade", "section"] : ["all", "staff", "parents", "students", "grade", "section"];
-  const targets = f.audience === "grade" ? cfg.grades.map((g) => [g.id, g.name]) : f.audience === "section" ? cfg.sortedSections.map((s) => [s.id, cfg.sectionLabel(s.id)]) : [];
+  const allGrades = cfg.grades.map((g) => [g.id, g.name]);
+  const allSecs = cfg.sortedSections.map((s) => [s.id, cfg.sectionLabel(s.id)]);
+  const gradeTargets = isTeacher && scope ? allGrades.filter(([id]) => scope.gradeIds.includes(id)) : allGrades;
+  const secTargets = isTeacher && scope ? allSecs.filter(([id]) => scope.secIds.includes(id)) : allSecs;
+  const targets = f.audience === "grade" ? gradeTargets : f.audience === "section" ? secTargets : [];
   const submit = async () => {
     try {
       await api.post("/circulars", { ...f, attachments });
@@ -54,7 +58,7 @@ function NewCircular({ cfg, isTeacher, onDone }) {
   );
 }
 
-function CircularCard({ c, cfg, canManage, reload }) {
+function CircularCard({ c, cfg, canManage, canDelete, reload }) {
   const del = async () => {
     if (!window.confirm("Delete this circular?")) return;
     try { await api.delete(`/circulars/${c.id}`); toast.success("Deleted"); reload(); } catch (e) { toast.error(errMsg(e)); }
@@ -73,7 +77,7 @@ function CircularCard({ c, cfg, canManage, reload }) {
         </div>
         <div className="flex items-center gap-2">
           {canManage && <span className="text-[11px] text-slate-400" data-testid={`circular-reads-${c.id}`}>{c.read_count} read</span>}
-          {canManage && <button onClick={del} data-testid={`circular-del-${c.id}`} className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>}
+          {canDelete && <button onClick={del} data-testid={`circular-del-${c.id}`} className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>}
         </div>
       </div>
       <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{c.content}</p>
@@ -92,21 +96,29 @@ function CircularCard({ c, cfg, canManage, reload }) {
 export default function Circulars() {
   const { cfg: raw, isLoading, sortedSections, sectionLabel, subjectName, gradeName } = useConfig();
   const cfg = raw ? { ...raw, sortedSections, sectionLabel, subjectName, gradeName } : null;
-  const { has } = useAuth();
+  const { has, user } = useAuth();
   const isAdmin = has("institution_admin", "principal", "vice_principal", "campus_admin");
   const isTeacher = has("teacher") && !isAdmin;
   const canCreate = isAdmin || isTeacher;
   const canManage = isAdmin;
+  const scope = useMemo(() => {
+    if (!raw || !isTeacher) return null;
+    const asg = (raw.assignments || []).filter((a) => a.teacher_id === user?.user_id);
+    const classSecs = (raw.sections || []).filter((s) => s.class_teacher_id === user?.user_id).map((s) => s.id);
+    const secIds = [...new Set([...asg.map((a) => a.section_id), ...classSecs])];
+    const gradeIds = [...new Set(secIds.map((id) => (raw.sections.find((s) => s.id === id) || {}).grade_id).filter(Boolean))];
+    return { secIds, gradeIds };
+  }, [raw, isTeacher, user]);
   const { data, mutate } = useApi("/circulars");
   if (isLoading || !cfg) return <Loader />;
   return (
     <div>
       <PageHeader eyebrow="Communication" title={<span className="inline-flex items-center gap-2"><Megaphone className="h-5 w-5 text-indigo-500" /> Circulars & notices</span>}
         subtitle={canCreate ? "Publish notices to the right audience and track who has read them." : "Notices and circulars from the institution."}
-        actions={canCreate && <NewCircular cfg={cfg} isTeacher={isTeacher} onDone={mutate} />} />
+        actions={canCreate && <NewCircular cfg={cfg} isTeacher={isTeacher} scope={scope} onDone={mutate} />} />
       {!data ? <Loader /> : data.length === 0 ? <Empty text="No circulars yet" testid="circulars-empty" /> : (
         <div className="grid gap-4 lg:grid-cols-2" data-testid="circulars-list">
-          {data.map((c) => <CircularCard key={c.id} c={c} cfg={cfg} canManage={canManage} reload={mutate} />)}
+          {data.map((c) => <CircularCard key={c.id} c={c} cfg={cfg} canManage={canManage} canDelete={canManage || c.author_id === user?.user_id} reload={mutate} />)}
         </div>
       )}
     </div>

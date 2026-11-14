@@ -53,6 +53,15 @@ def _mgr(p: Principal):
     return p.has("institution_admin", "principal", "vice_principal", "campus_admin")
 
 
+def _valid_date(s: str) -> bool:
+    try:
+        from datetime import date as _d
+        _d.fromisoformat(s)
+        return True
+    except Exception:
+        return False
+
+
 async def _my_section_ids(r: Repo, p: Principal):
     """Sections the caller can see homework/diary for."""
     if p.is_office or _mgr(p):
@@ -123,6 +132,8 @@ async def create_homework(body: HomeworkIn, p: Principal = Depends(require("home
         raise HTTPException(403, "You can only set homework for a subject you teach in this section")
     if not body.title.strip():
         raise HTTPException(400, "Title is required")
+    if not _valid_date(body.due_date):
+        raise HTTPException(400, "Due date must be a valid date (YYYY-MM-DD)")
     for a in body.attachments:
         if a.kind == "link" and not a.url.startswith(("http://", "https://")):
             raise HTTPException(400, "Links must start with http:// or https://")
@@ -225,6 +236,8 @@ async def evaluate_submission(hid: str, body: EvaluateIn, p: Principal = Depends
     if body.action == "return":
         upd = {"status": "Returned", "comments": body.comments[:2000], "evaluated_by": p.name, "evaluated_at": now_iso()}
     else:
+        if body.marks is not None and body.marks < 0:
+            raise HTTPException(400, "Marks cannot be negative")
         if hw.get("max_marks") and body.marks is not None and not (0 <= body.marks <= hw["max_marks"]):
             raise HTTPException(400, f"Marks must be between 0 and {hw['max_marks']}")
         upd = {"status": "Evaluated", "marks": body.marks, "comments": body.comments[:2000],
@@ -232,7 +245,7 @@ async def evaluate_submission(hid: str, body: EvaluateIn, p: Principal = Depends
     await r.update("homework_submissions", {"id": sub["id"]}, upd)
     s = await r.find_one("students", {"id": body.student_id})
     msg = f"Homework \"{hw['title']}\" was returned for revision." if body.action == "return" else f"Homework \"{hw['title']}\" has been evaluated."
-    await notify(p.tenant_id, "homework.assigned", f"{msg} Regards [SCHOOL_CODE]", student=s, channels=("in_app",))
+    await notify(p.tenant_id, "homework.evaluated", f"{msg} Regards [SCHOOL_CODE]", student=s, channels=("in_app",))
     await audit(p, "homework.evaluate", "homework", hid, body.action)
     return {"ok": True, "status": upd["status"]}
 
@@ -286,6 +299,8 @@ async def create_diary(body: DiaryIn, p: Principal = Depends(require("diary:mana
         raise HTTPException(400, "Invalid category")
     if not body.title.strip():
         raise HTTPException(400, "Title is required")
+    if not _valid_date(body.date):
+        raise HTTPException(400, "Date must be a valid date (YYYY-MM-DD)")
     doc = await r.insert("diary_entries", {
         "section_id": body.section_id, "grade_id": sec["grade_id"], "date": body.date, "category": body.category,
         "title": body.title.strip()[:160], "content": body.content[:4000], "subject_id": body.subject_id,

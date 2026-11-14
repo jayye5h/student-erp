@@ -3,7 +3,7 @@ from datetime import timedelta
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request, Response
 from pydantic import BaseModel
-from core import require, current_principal, Principal, Repo, audit, db, new_id, now_iso, now, today_str, next_seq, format_no, render, visible_student
+from core import require, current_principal, Principal, Repo, audit, db, new_id, now_iso, now, today_str, next_seq, format_no, render, visible_student, _user_from_request
 from storage import put_object, get_object
 
 router = APIRouter(tags=["institution"])
@@ -283,9 +283,19 @@ files_public = APIRouter(tags=["files"])
 
 
 @files_public.get("/files/{fid}")
-async def serve_file(fid: str):
+async def serve_file(fid: str, request: Request):
     doc = await db.files.find_one({"id": fid, "is_deleted": False}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "File not found")
+    if doc.get("kind") == "logo":
+        cache = "public, max-age=86400"
+    else:
+        uid = await _user_from_request(request)
+        if not uid:
+            raise HTTPException(401, "Not authenticated")
+        u = await db.users.find_one({"user_id": uid}, {"_id": 0, "tenant_id": 1})
+        if not u or u.get("tenant_id") != doc.get("tenant_id"):
+            raise HTTPException(403, "Not allowed")
+        cache = "private, max-age=3600"
     content, ct = await get_object(doc["path"])
-    return Response(content=content, media_type=doc.get("content_type") or ct, headers={"Cache-Control": "public, max-age=86400"})
+    return Response(content=content, media_type=doc.get("content_type") or ct, headers={"Cache-Control": cache})
