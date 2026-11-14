@@ -87,6 +87,9 @@ export function CertTemplatesPanel() {
 export function CommTemplatesPanel() {
   const { data, mutate } = useApi("/comm-templates");
   const [f, setF] = useState({ event: "attendance.absent", language: "en", body: "", enabled: true });
+  useEffect(() => {
+    if (data) setF((x) => (x.body ? x : { ...x, body: data.suggested[x.event] || "" }));
+  }, [data]);
   if (!data) return <Loader />;
   const save = async () => {
     try {

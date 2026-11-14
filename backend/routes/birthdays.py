@@ -73,13 +73,14 @@ def _html(student, school, cls):
 
 
 async def _recipient(s):
-    if s.get("email"):
-        return s["email"]
-    if s.get("user_id"):
+    to = s.get("email")
+    if not to and s.get("user_id"):
         u = await db.users.find_one({"user_id": s["user_id"]}, {"_id": 0, "email": 1})
-        if u and u.get("email"):
-            return u["email"]
-    return s.get("parent_email") or None
+        to = (u or {}).get("email")
+    to = to or s.get("parent_email")
+    if not to or to.lower().endswith(("@example.com", ".demo", ".example")):
+        return None
+    return to
 
 
 async def run_birthdays(tenant_id=None):

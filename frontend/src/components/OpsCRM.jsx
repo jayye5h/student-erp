@@ -34,7 +34,7 @@ function Services({ value, onChange, tid }) {
 export function TenantCRM({ t, reload }) {
   const [f, setF] = useState({
     spoc: { name: "", email: "", mobile: "", designation: "", ...(t.spoc || {}) },
-    subscription: (t.subscription || []).filter((s) => SERVICES.includes(s)),
+    subscription: t.subscription || [],
     compliance: { dpdpa: false, rte: false, ugc_aicte: false, notes: "", ...(t.compliance || {}) },
     agreement: { status: "Not sent", signatory: "", signed_on: "", ...(t.agreement || {}) },
     billing: { setup_fee: 0, monthly_fee: 0, cycle: "Monthly", ...(t.billing || {}) },

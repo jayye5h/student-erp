@@ -79,7 +79,10 @@ function Overview({ s, canManage, reload }) {
 
 function Personal({ s, canManage, reload }) {
   const rows = [["Date of birth", s.dob], ["Gender", s.gender], ["Blood group", s.blood_group], ["Mother tongue", s.mother_tongue], ["Nationality", s.nationality], ["House", s.house],
-    ["Parent / guardian", s.parent_name], ["Parent mobile", s.parent_mobile], ["Parent email", s.parent_email || "—"], ["Emergency contact", s.emergency_contact], ["Address", s.address], ["Admission date", s.admission_date], ["Student ID", s.student_code]];
+    ["Parent / guardian", s.parent_name], ["Parent mobile", s.parent_mobile], ["Parent email", s.parent_email || "—"], ["Emergency contact", s.emergency_contact], ["Address", s.address], ["Admission date", s.admission_date], ["Student ID", s.student_code],
+    ["Father", s.father_name && `${s.father_name} · ${s.father_occupation || ""}`], ["Father mobile", s.father_mobile], ["Mother", s.mother_name && `${s.mother_name} · ${s.mother_occupation || ""}`], ["Mother mobile", s.mother_mobile],
+    ["Category", s.category], ["Religion", s.religion], ["Aadhaar", s.aadhaar_masked], ["Identification mark", s.identification_mark], ["Transport", [s.transport_mode, s.bus_route].filter(Boolean).join(" · ")],
+    ["Previous school", s.previous_school], ["Annual family income", s.annual_income_band]];
   const editApaar = async () => {
     const v = window.prompt("APAAR ID (12 digits):", s.apaar_id || "");
     if (v === null) return;

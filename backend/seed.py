@@ -385,3 +385,5 @@ async def seed_all():
     await seed_engagement()
     await seed_coaching()
     await seed_part1()
+    from scripts.enrich_demo import main as enrich_demo
+    await enrich_demo()

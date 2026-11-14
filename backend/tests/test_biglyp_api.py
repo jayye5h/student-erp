@@ -134,14 +134,16 @@ class TestPlatform:
         assert r.status_code == 200, r.text
         tid = r.json()["id"]
         r = superadmin.patch(f"{BASE}/platform/tenants/{tid}/status", json={"status": "Live"})
-        assert r.status_code == 400 and "Checklist incomplete" in r.text
+        assert r.status_code == 400 and "checklist incomplete" in r.text.lower()
+        # iteration 4: no override allowed any more
         r = superadmin.patch(f"{BASE}/platform/tenants/{tid}/status", json={"status": "Live", "override_reason": "pilot"})
-        assert r.status_code == 200
-        assert mdb.tenants.find_one({"id": tid})["status"] == "Live"
+        assert r.status_code == 400
+        assert mdb.tenants.find_one({"id": tid})["status"] == "Onboarding"
         # duplicate code
         r = superadmin.post(f"{BASE}/platform/tenants", json={"name": "TEST_dup", "code": f"TS{RUN}", "admin_name": "x", "admin_email": f"test_b{RUN}@x.demo"})
         assert r.status_code == 409
         mdb.users.delete_many({"tenant_id": tid})
+        mdb.tenants.delete_one({"id": tid})
 
 
 # ---------- Config ----------

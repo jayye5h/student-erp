@@ -162,12 +162,17 @@ async def set_status(tid: str, body: StatusIn, p: Principal = Depends(P)):
 
 @router.patch("/tenants/{tid}/crm")
 async def update_crm(tid: str, body: dict, p: Principal = Depends(P)):
-    await _tenant(tid)
+    t = await _tenant(tid)
+    for k in ("spoc", "compliance", "agreement", "billing"):
+        if k in body and not isinstance(body[k], dict):
+            raise HTTPException(400, f"{k} must be an object")
+    if "subscription" in body and not isinstance(body["subscription"], list):
+        raise HTTPException(400, "subscription must be a list")
     upd = {}
     if "spoc" in body:
         upd["spoc"] = {k: str(body["spoc"].get(k, ""))[:120] for k in ("name", "email", "mobile", "designation")}
     if "subscription" in body:
-        if any(s not in SERVICES for s in body["subscription"]):
+        if any(s not in SERVICES and s not in (t.get("subscription") or []) for s in body["subscription"]):
             raise HTTPException(400, "Unknown Biglyp service")
         upd["subscription"] = body["subscription"]
     if "compliance" in body:

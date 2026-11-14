@@ -258,11 +258,11 @@ async def class_section_ids(r: Repo, p: Principal):
     return [s["id"] for s in await r.find("sections", {"class_teacher_id": p.user_id})]
 
 
-async def next_seq(r: Repo, key, coll):
+async def next_seq(r: Repo, key, coll, q=None):
     cid = f"{r.t}:{key}"
     if not await db.counters.find_one({"_id": cid}):
         try:
-            await db.counters.insert_one({"_id": cid, "n": await r.count(coll)})
+            await db.counters.insert_one({"_id": cid, "n": await r.count(coll, q or {})})
         except Exception:
             pass
     doc = await db.counters.find_one_and_update({"_id": cid}, {"$inc": {"n": 1}}, return_document=True)

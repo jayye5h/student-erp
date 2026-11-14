@@ -38,8 +38,12 @@ def numbering_of(t):
     return {**NUMBERING, **({"admission_no": t["admission_no_format"]} if t.get("admission_no_format") else {}), **(t.get("numbering") or {})}
 
 
+SEQ_QUERY = {"staff_id": {"staff_id": {"$exists": True}}, "student_id": {"student_code": {"$exists": True}},
+             "tc": {"type": "transfer"}, "certificate": {"type": {"$ne": "transfer"}}}
+
+
 async def next_number(r, t, key, coll):
-    return format_no(numbering_of(t)[key], t.get("code"), await next_seq(r, key, coll))
+    return format_no(numbering_of(t)[key], t.get("code"), await next_seq(r, key, coll, SEQ_QUERY.get(key)))
 
 
 class NumberingIn(BaseModel):

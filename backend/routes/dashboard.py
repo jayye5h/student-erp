@@ -49,10 +49,13 @@ async def _trend(r, f=None, days=21):
 @router.get("/dashboard/admin")
 async def admin_dash(p: Principal = Depends(require("dashboard:admin"))):
     r = Repo(p)
+    from core import campus_section_ids
+    camp = await campus_section_ids(r, p)
+    sq = {"current.section_id": {"$in": camp}} if camp is not None else {}
     stages = {x["_id"]: x["n"] for x in await r.aggregate("leads", [{"$group": {"_id": "$stage", "n": {"$sum": 1}}}])}
     grades = await r.aggregate("report_cards", [{"$group": {"_id": "$overall.grade", "n": {"$sum": 1}}}])
-    return {"students": await r.count("students", {"status": "Active"}), "staff": await r.count("users", {"roles": {"$in": ["teacher", "principal", "institution_admin", "admission_staff"]}}),
-            "parents": await r.count("users", {"roles": "parent"}), "sections": await r.count("sections"),
+    return {"students": await r.count("students", {"status": "Active", **sq}), "staff": await r.count("users", {"roles": {"$in": ["teacher", "principal", "institution_admin", "admission_staff"]}}),
+            "parents": await r.count("users", {"roles": "parent"}), "sections": await r.count("sections", {"id": {"$in": camp}} if camp is not None else {}),
             "attendance_today": await _att_today(r), "trend": await _trend(r), "funnel": stages,
             "pending_leaves": await r.count("leaves", {"status": "Pending"}), "grade_distribution": sorted([{"grade": g["_id"], "n": g["n"]} for g in grades if g["_id"]], key=lambda x: x["grade"]),
             "published_cards": await r.count("report_cards", {"status": "Published"}), "draft_cards": await r.count("report_cards", {"status": "Draft"})}

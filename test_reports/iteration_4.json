@@ -1,0 +1,67 @@
+{
+  "summary": "Iteration 4 covered Biglyp Ops (stats, CRM, checklist, Mark live, invoices, prospects, tickets), go-live, campus admin scoping, the 11 new staff roles and StaffHome, branding and logo, the year picker, academic-year limits, numbering, certificates (templates, issuing, print page, parent view), APAAR, message templates, consent opt-out, the Gemini AI query and regressions. Backend: the new suite test_iter4_ops_institution.py passed 32/33. The one failure is a real bug in the academic-year validation. test_biglyp_api.py passed 28/28 after its mark-live test was updated to the new no-override rule. test_family_dashboard.py passed 21/21. Frontend: every requested flow works end to end at 1920px, and the Setup and Support pages have no horizontal overflow at 390px. Found 1 high-priority bug (it wipes data) and 1 medium bug (it removes subscriptions), plus several minor issues.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST/PUT /api/config/academic_years (core: routes/config.py _check_year)", "issue": "When is_current=true, update_many sets is_current=False on ALL years BEFORE the 'max 2 Active' and status validation runs. A rejected request (400 'At most two academic years can run in parallel') leaves the tenant with NO current academic year. Attendance marking then fails with 400 'No current academic year configured', and so do report cards and enrolment. Reproduce: with 2 Active years, POST {name:'X', is_current:true} -> 400, and db.academic_years has 0 is_current docs. Fix: run all validation first, and clear is_current only after validation passes and just before the insert/update.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PATCH /api/platform/tenants/{tid}/crm + OpsCRM.jsx line 37", "issue": "The UI drops subscription entries that are not in SERVICES, and the backend rejects them. Greenfield's subscription is ['Admissions','SIS','Attendance','Exams'], so pressing 'Save CRM' on Greenfield silently removes 'Attendance' and 'Exams'. Either add those to SERVICES or keep the unknown entries when saving."},
+      {"endpoint": "GET /api/dashboard/admin", "issue": "Not campus-scoped. A campus admin limited to an empty campus still sees 'Active students 40', all sections, leads and attendance for the whole tenant, while GET /api/students correctly returns 0. Apply campus_section_ids to the counts and aggregates."},
+      {"endpoint": "GET /api/logs/notifications, /api/logs/audit", "issue": "A campus admin (logs:read) sees the full tenant log, including parent phone numbers of other campuses. Not scoped."},
+      {"endpoint": "core.next_seq", "issue": "A new counter starts at the count of the WHOLE collection. staff_id counts all users (parents and students too), so the first staff ID was EMP0029+ instead of EMP0001. tc and certificate share the 'certificates' count, so the first TC got TC/.../0003. Existing seeded staff have no staff_id at all."},
+      {"endpoint": "/api/platform/prospects, /api/platform/tickets, /api/platform/invoices, /api/users", "issue": "There is no DELETE endpoint for prospects, tickets or users. Invoices can only be Cancelled. Test cleanup had to go through MongoDB by id."},
+      {"endpoint": "PATCH /api/platform/tenants/{tid}/crm", "issue": "The body is a raw dict. A non-dict 'spoc', 'compliance' or 'agreement' (e.g. a string) raises AttributeError -> 500. Use Pydantic models."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Message templates (InstitutionConfig.jsx)", "issue": "The suggested text is not prefilled when attendance.absent is picked. It is the default event, so onValueChange never fires, and the body stays empty.", "selector": "[data-testid='comm-event-select']", "priority": "LOW"},
+      {"component": "Numbering tab", "issue": "The 'e.g.' preview only updates after Save, not while typing.", "selector": "[data-testid^='numbering-'][data-testid$='-preview']", "priority": "LOW"},
+      {"component": "Ops Platform stat cards", "issue": "The stat cards do not refresh after creating a prospect or ticket action ('Open prospects' stays at 2 until reload).", "selector": "Platform.jsx stats", "priority": "LOW"},
+      {"component": "AppShell tenant badge (Apex coaching)", "issue": "The sidebar shows 'None · APEXKT' because board is None for a coaching institute.", "selector": "[data-testid='tenant-badge']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Ops tickets / Configure dialog / Student APAAR", "issues": ["Generate invoice, ticket Assign/Reply and APAAR edit use the browser's native window.prompt instead of a shadcn Dialog. It looks inconsistent and cannot be validated inline.", "The Ops ticket row does not show the reply thread; only the institution side shows comments.", "The prospect row subtitle shows a trailing '·' when no services are chosen."]}
+    ]
+  },
+  "passed_flows": [
+    "Ops stats, tabs and checklist; Mark live disabled at <100%; PATCH Live with an override reason still returns 400",
+    "CRM save updates the checklist; invoice via Configure -> Billing -> Mark paid; prospect create/edit; validation 400s",
+    "Ticket raised by the institution (High -> 8h SLA) appears in Ops; status, assign, reply and escalate (High->Critical) work, and the reply is visible to the institution",
+    "Go-live tab shows the checklist and the Confirm button (confirmed via API on Apex only, then reverted)",
+    "Campus admin lands on the admin dashboard; /students is scoped (verified 0 with an empty TEST campus); /users returns 403; Add user shows campus checkboxes; EMP#### staff_id; Edit roles chips (19 roles)",
+    "Librarian lands on StaffHome (students, timetable, principal desk); external auditor opens Logs; librarian gets 403 on logs",
+    "Branding: invalid colour toast and 400; logo upload, preview and sidebar logo; motto; badge border colour; non-image or >400KB logo returns 400",
+    "Year picker lists years, and selecting 2025-26 sets the Report Cards default year; a 3rd Active year returns 400; invalid status returns 400",
+    "Numbering: no-{SEQ} toast and 400; custom TC format used for the next TC (TCX/26/003)",
+    "7 cert templates save/reset; TC issued from the profile; print page with letterhead and APAAR; parent sees it read-only; parent POST returns 403",
+    "APAAR: 5 digits -> toast and 400, 12 digits saved",
+    "Comm template overrides the absent SMS text; toggle and delete work; parent SMS opt-out -> SMS status 'Opted out'",
+    "AI query (Gemini 3.1 Pro) streamed a correct answer (Neel Mehta 72.2%)",
+    "Enrolment gives admission_no GISPUN/2026/#### and student_code STU#####",
+    "Regression: teacher dashboard, coaching (admin@apex.demo), parent birthdays panel"
+  ],
+  "test_report_links": ["/app/backend/tests/test_iter4_ops_institution.py", "/app/backend/tests/test_biglyp_api.py", "/app/test_reports/pytest/pytest_iter4.xml"],
+  "action_items": [
+    "HIGH: Fix _check_year in routes/config.py. Validate status and the Active count before clearing is_current, so a rejected request never leaves the tenant without a current year.",
+    "Keep non-SERVICES subscriptions (Attendance, Exams) when saving the CRM, or add them to SERVICES.",
+    "Scope /dashboard/admin (and optionally the logs) for campus admins.",
+    "Start new per-tenant counters at the count of matching docs (staff users only; certificates by type), or at 0.",
+    "Replace window.prompt with shadcn dialogs for invoice amount, ticket assign/reply and APAAR edit.",
+    "Minor: prefill the suggested template for the default event, live numbering preview, refresh Ops stats after mutations, hide 'None' board in the sidebar."
+  ],
+  "critical_code_review_comments": [
+    "config.py _check_year mutates data before validating (see critical bug).",
+    "platform.update_crm and update_ticket accept raw dicts. Use Pydantic models to avoid 500s on malformed input.",
+    "next_seq initialises from count(coll) without a type filter, which leaves numbering gaps.",
+    "campus_section_ids is applied to students but not to the dashboard, logs or leads aggregates."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter4_ops_institution.py (new)", "/app/backend/tests/test_biglyp_api.py (mark-live test updated: override now returns 400, case-insensitive message, the created TEST tenant is cleaned up)"],
+  "success_rate": {"backend": "97% (32/33 new; 49/49 regression)", "frontend": "100% of requested flows functional; 4 minor UI issues"},
+  "seed_data_creation": "None kept. Everything created during testing was deleted by id, and changed data was restored from snapshots: TEST tickets, prospects, invoices, certificates, users, comm templates, a campus, academic years and an enrolled student/lead, plus Greenfield branding/numbering, Apex CRM/admin_ready, Aarav APAAR, Myra consent and counters. One cleanup mistake: my own script deleted the t_apex:admission_no counter, and I put it back right away with its value of 8.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the suites serially: pytest tests/<file> -n0. test_iter4_ops_institution.py snapshots and restores the Greenfield and Apex tenants, the academic years and the counters. Only Greenfield has a campus (Baner) and all 5 sections are in it, so to test campus scoping create a TEST campus and campus admin. Browser prompts (invoice, assign, reply, APAAR) need a page.on('dialog') handler. Do not click golive-confirm-btn on Greenfield.",
+  "rca of the issue": "Academic-year bug: _check_year runs `await r.update_many('academic_years', {}, {'is_current': False})` as its first step when doc.is_current is true, then raises HTTPException for the status or Active-count limit. Because MongoDB writes are not transactional here, the clearing persists. Fix: compute the validation first (count the Active years excluding id_, and treat the new doc as Active), raise if needed, and only then clear is_current."
+}

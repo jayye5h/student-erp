@@ -51,12 +51,13 @@ async def _check_year(r, kind, doc, id_=None):
     if kind != "academic_years":
         return
     if doc.get("is_current"):
-        await r.update_many("academic_years", {}, {"is_current": False})
         doc["status"] = "Active"
     if doc.get("status") and doc["status"] not in ("Planned", "Active", "Closed"):
         raise HTTPException(400, "Status must be Planned, Active or Closed")
     if doc.get("status") == "Active" and await r.count("academic_years", {"status": "Active", "id": {"$ne": id_}}) >= 2:
         raise HTTPException(400, "At most two academic years can run in parallel")
+    if doc.get("is_current"):
+        await r.update_many("academic_years", {}, {"is_current": False})
 
 
 def _kind(kind):
