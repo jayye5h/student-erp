@@ -4,7 +4,7 @@ import {
   BookOpen, ShieldCheck, Layers, Brain, Mail, School,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Logo } from "@/components/Brand";
+import { Wordmark } from "@/components/Brand";
 
 const HERO = "/img/hero-classroom.jpg";
 const HERO_2 = "/img/students-duo.jpg";
@@ -33,14 +33,13 @@ function Nav() {
       <div className="bg-[#1e1b4b] text-[11px] text-indigo-100">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2 sm:px-8">
           <span className="flex items-center gap-2"><Mail className="h-3.5 w-3.5" /> contact@biglyp.com</span>
-          <span className="hidden sm:block">BiglypEnroll — Education Institute Management ERP</span>
+          <span className="hidden sm:block">Biglyp ERP — Education Institute Management ERP</span>
         </div>
       </div>
       <header className="sticky top-0 z-40 border-b border-indigo-100/60 bg-white/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-8">
           <div className="flex items-center gap-3">
-            <Logo className="h-10" />
-            <span className="hidden rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-widest text-indigo-700 sm:inline">Enroll ERP</span>
+            <Wordmark size={44} />
           </div>
           <nav className="hidden items-center gap-1 rounded-full bg-slate-50 p-1 text-sm md:flex">
             {[["Modules", "#modules"], ["Portals", "#portals"], ["AI", "#ai"]].map(([l, h]) => (
@@ -66,7 +65,7 @@ function Hero() {
             Every classroom.<br />Every student.<br /><span className="relative inline-block text-[#fde047]">One school ERP.<span className="absolute -bottom-1 left-0 h-1.5 w-full rounded-full bg-[#fde047]/40" /></span>
           </h1>
           <p className="mt-6 max-w-xl text-base leading-relaxed text-indigo-100 sm:text-lg">
-            From the first admission enquiry to the final report card, BiglypEnroll keeps one record per student, so admins, teachers and parents all work from the same live data.
+            From the first admission enquiry to the final report card, Biglyp ERP keeps one record per student, so admins, teachers and parents all work from the same live data.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/login"><Button data-testid="hero-get-started-btn" className="h-12 rounded-full bg-[#fde047] px-7 text-base font-bold text-[#1e1b4b] transition-transform hover:-translate-y-0.5 hover:bg-yellow-300">Sign in to your portal <ArrowRight className="ml-2 h-4 w-4" /></Button></Link>
@@ -169,7 +168,7 @@ export default function Landing() {
       <AISection />
       <footer className="border-t border-indigo-100">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-10 text-sm text-slate-500 sm:flex-row sm:items-center sm:px-8">
-          <div className="flex items-center gap-3"><Logo className="h-8" /> BiglypEnroll ERP</div>
+          <div className="flex items-center gap-3"><Wordmark /></div>
           <div>© {new Date().getFullYear()} 360EDFIN Technologies Private Limited</div>
         </div>
       </footer>

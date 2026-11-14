@@ -20,6 +20,11 @@ import StudentProfile from "@/pages/StudentProfile";
 import Attendance from "@/pages/Attendance";
 import Leaves from "@/pages/Leaves";
 import Exams from "@/pages/Exams";
+import Datesheets from "@/pages/Datesheets";
+import AdmitCard from "@/pages/AdmitCard";
+import Syllabus from "@/pages/Syllabus";
+import StaffAttendance from "@/pages/StaffAttendance";
+import Branding from "@/pages/Branding";
 import ReportCards from "@/pages/ReportCards";
 import ReportCardPage from "@/pages/ReportCardPage";
 import Users from "@/pages/Users";
@@ -54,6 +59,11 @@ function AppRouter() {
         <Route path="attendance" element={<Attendance />} />
         <Route path="leaves" element={<Leaves />} />
         <Route path="exams" element={<Exams />} />
+        <Route path="datesheets" element={<Datesheets />} />
+        <Route path="admit-card/:eid/:sid" element={<AdmitCard />} />
+        <Route path="syllabus" element={<Syllabus />} />
+        <Route path="staff-attendance" element={<StaffAttendance />} />
+        <Route path="branding" element={<Branding />} />
         <Route path="report-cards" element={<ReportCards />} />
         <Route path="report-cards/:id" element={<ReportCardPage />} />
         <Route path="users" element={<Users />} />

@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText,
   Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers, LifeBuoy,
+  CalendarClock, BookOpen, UserCheck, ImagePlus,
 } from "lucide-react";
 import { useAuth, OFFICE } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
@@ -44,15 +45,24 @@ function buildNav(user) {
     items.push({ to: "/app/attendance", label: "Attendance", icon: CalendarCheck, id: "attendance" });
     items.push({ to: "/app/leaves", label: "Leave Requests", icon: CalendarOff, id: "leaves" });
     items.push({ to: "/app/exams", label: "Exams & Marks", icon: ClipboardList, id: "exams" });
+    items.push({ to: "/app/datesheets", label: "Datesheets", icon: CalendarClock, id: "datesheets" });
+    items.push({ to: "/app/syllabus", label: "Syllabus", icon: BookOpen, id: "syllabus" });
     items.push({ to: "/app/report-cards", label: "Report Cards", icon: FileText, id: "report-cards" });
-  } else if (has("parent")) {
-    items.push({ to: "/app/leaves", label: "Leave Requests", icon: CalendarOff, id: "leaves" });
+  } else if (has("parent", "student")) {
+    if (has("parent")) items.push({ to: "/app/leaves", label: "Leave Requests", icon: CalendarOff, id: "leaves" });
+    items.push({ to: "/app/datesheets", label: "Datesheets", icon: CalendarClock, id: "datesheets" });
+    items.push({ to: "/app/syllabus", label: "Syllabus", icon: BookOpen, id: "syllabus" });
+  }
+  const nonStaff = ["parent", "student", "alumni"];
+  if (!coach && (user.roles || []).some((x) => !nonStaff.includes(x))) {
+    items.push({ to: "/app/staff-attendance", label: "Staff Attendance", icon: UserCheck, id: "staff-attendance" });
   }
   if (has("institution_admin")) {
     items.push({ to: "/app/setup", label: "Institution Setup", icon: Settings2, id: "setup" });
     items.push({ to: "/app/users", label: "Users & Roles", icon: ShieldCheck, id: "users" });
     items.push({ to: "/app/support", label: "Biglyp Support", icon: LifeBuoy, id: "support" });
   }
+  if (has("institution_admin", "campus_admin")) items.push({ to: "/app/branding", label: "Branding", icon: ImagePlus, id: "branding" });
   if (has("institution_admin", "principal", "campus_admin", "external_auditor")) items.push({ to: "/app/logs", label: "Logs & Audit", icon: ScrollText, id: "logs" });
   return items;
 }

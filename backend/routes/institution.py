@@ -1,9 +1,10 @@
 import re
 from datetime import timedelta
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request, Response
 from pydantic import BaseModel
 from core import require, current_principal, Principal, Repo, audit, db, new_id, now_iso, now, today_str, next_seq, format_no, render, visible_student
+from storage import put_object, get_object
 
 router = APIRouter(tags=["institution"])
 
@@ -252,3 +253,42 @@ async def confirm_ready(p: Principal = Depends(require("users:manage"))):
     await db.tenants.update_one({"id": p.tenant_id}, {"$set": {"admin_ready": True, "admin_ready_by": p.name, "admin_ready_at": now_iso()}})
     await audit(p, "tenant.ready", "tenant", p.tenant_id)
     return {"ok": True}
+
+
+LOGO_EXT = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg", "image/gif": "gif"}
+
+
+@router.post("/branding/logo")
+async def upload_logo(request: Request, file: UploadFile = File(...), p: Principal = Depends(current_principal)):
+    if not p.has("institution_admin", "campus_admin"):
+        raise HTTPException(403, "Only an institution or campus admin can change the logo")
+    ct = (file.content_type or "").lower()
+    if ct not in LOGO_EXT:
+        raise HTTPException(400, "Logo must be a PNG, JPG, WEBP, SVG or GIF image")
+    data = await file.read()
+    if len(data) > 1_000_000:
+        raise HTTPException(400, "Logo must be under 1 MB")
+    r = Repo(p)
+    path = await put_object(p.tenant_id, data, LOGO_EXT[ct], ct)
+    await db.files.update_many({"tenant_id": p.tenant_id, "kind": "logo", "is_deleted": False}, {"$set": {"is_deleted": True}})
+    doc = await r.insert("files", {"path": path, "content_type": ct, "ext": LOGO_EXT[ct], "kind": "logo",
+                                   "is_deleted": False, "size": len(data)})
+    base = str(request.base_url).rstrip("/")
+    if base.startswith("http://") and "localhost" not in base and "127.0.0.1" not in base:
+        base = "https://" + base[len("http://"):]
+    url = f"{base}/api/files/{doc['id']}"
+    await db.tenants.update_one({"id": p.tenant_id}, {"$set": {"logo": url}})
+    await audit(p, "branding.logo", "tenant", p.tenant_id, url)
+    return {"ok": True, "logo": url}
+
+
+files_public = APIRouter(tags=["files"])
+
+
+@files_public.get("/files/{fid}")
+async def serve_file(fid: str):
+    doc = await db.files.find_one({"id": fid, "is_deleted": False}, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "File not found")
+    content, ct = await get_object(doc["path"])
+    return Response(content=content, media_type=doc.get("content_type") or ct, headers={"Cache-Control": "public, max-age=86400"})

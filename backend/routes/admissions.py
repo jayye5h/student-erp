@@ -226,7 +226,9 @@ async def _tenant_by_code(code):
 async def public_form(code: str):
     t = await _tenant_by_code(code)
     grades = await db.grades.find({"tenant_id": t["id"]}, {"_id": 0, "id": 1, "name": 1}).sort("order", 1).to_list(100)
-    return {"institution": {"name": t["name"], "city": t.get("city", ""), "type": t.get("type", "")}, "grades": grades,
+    return {"institution": {"name": t["name"], "city": t.get("city", ""), "type": t.get("type", ""),
+                            "logo": t.get("logo", ""), "brand_color": t.get("brand_color", ""),
+                            "motto": t.get("motto", ""), "board": t.get("board", "")}, "grades": grades,
             "core": CORE, "fields": [f for f in await form_fields(t["id"]) if not f.get("hidden")]}
 
 

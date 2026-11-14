@@ -383,6 +383,14 @@ async def notify(tenant_id, event, message, student=None, channels=("sms", "in_a
 
 
 CBSE_SCALE = [(91, "A1", 10), (81, "A2", 9), (71, "B1", 8), (61, "B2", 7), (51, "C1", 6), (41, "C2", 5), (33, "D", 4), (0, "E", 0)]
+ICSE_SCALE = [(90, "1", 9, "Excellent"), (80, "2", 8, "Very Good"), (70, "3", 7, "Good"), (60, "4", 6, "Credit"),
+              (50, "5", 5, "Credit"), (40, "6", 4, "Pass"), (35, "7", 3, "Pass"), (0, "9", 0, "Fail")]
+STATE_SCALE = [(75, "Distinction", 10, "Distinction"), (60, "First Class", 8, "First Class"),
+               (45, "Second Class", 6, "Second Class"), (35, "Pass", 4, "Pass"), (0, "Fail", 0, "Fail")]
+IB_SCALE = [(85, "7", 7, "Excellent"), (72, "6", 6, "Very good"), (60, "5", 5, "Good"), (50, "4", 4, "Satisfactory"),
+            (40, "3", 3, "Mediocre"), (28, "2", 2, "Poor"), (0, "1", 1, "Very poor")]
+BOARDS = ["CBSE", "ICSE", "IB", "State Board", "IGCSE", "None"]
+PASS_MARK = {"CBSE": 33, "ICSE": 35, "IB": 40, "State Board": 35, "IGCSE": 40}
 
 
 def cbse_grade(pct):
@@ -390,6 +398,32 @@ def cbse_grade(pct):
         if pct >= lo:
             return g, gp
     return "E", 0
+
+
+def grade_for(board, pct):
+    """Board-aware grading. Returns (grade_label, grade_point, band)."""
+    b = board or "CBSE"
+    if b == "IB":
+        for lo, g, gp, band in IB_SCALE:
+            if pct >= lo:
+                return g, gp, f"Band {g} ({band})"
+        return "1", 1, "Band 1 (Very poor)"
+    if b == "ICSE":
+        for lo, g, gp, band in ICSE_SCALE:
+            if pct >= lo:
+                return g, gp, band
+        return "9", 0, "Fail"
+    if b == "State Board":
+        for lo, g, gp, band in STATE_SCALE:
+            if pct >= lo:
+                return g, gp, band
+        return "Fail", 0, "Fail"
+    g, gp = cbse_grade(pct)
+    return g, gp, ""
+
+
+def pass_mark(board):
+    return PASS_MARK.get(board or "CBSE", 33)
 
 
 def clean(body: dict, allowed):

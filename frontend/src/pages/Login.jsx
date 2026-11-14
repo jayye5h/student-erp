@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, errMsg } from "@/lib/api";
 import { useAuth, homePath } from "@/context/AuthContext";
-import { Logo } from "@/components/Brand";
+import { Wordmark } from "@/components/Brand";
 
 const PRESETS = {
   staff: { email: "admin@greenfield.demo", password: "Demo@1234" },
@@ -61,13 +61,13 @@ export default function Login() {
         <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-indigo-500/30 blur-3xl" />
         <div className="absolute -bottom-32 left-10 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl" />
         <Link to="/" className="relative z-10 flex items-center gap-2 text-sm text-indigo-200 hover:text-white" data-testid="login-back-link">
-          <ArrowLeft className="h-4 w-4" /> Back to BiglypEnroll
+          <ArrowLeft className="h-4 w-4" /> Back to Biglyp ERP
         </Link>
         <div className="relative z-10 max-w-md">
-          <div className="mb-6 inline-flex rounded-2xl bg-white p-3"><Logo className="h-12" /></div>
+          <div className="mb-6 inline-flex rounded-2xl bg-white p-3"><Wordmark size={48} /></div>
           <h2 className="text-4xl font-extrabold leading-tight">One login. <span className="italic text-indigo-300">Every</span> role.</h2>
           <p className="mt-4 text-indigo-200">
-            Admins, principals, teachers, parents and students all sign in here — BiglypEnroll takes each person straight to their own dashboard.
+            Admins, principals, teachers, parents and students all sign in here — Biglyp ERP takes each person straight to their own dashboard.
           </p>
         </div>
         <div className="relative z-10 flex items-center gap-2 text-xs text-indigo-300">
@@ -77,7 +77,7 @@ export default function Login() {
 
       <div className="flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm fade-up">
-          <div className="mb-8 lg:hidden"><Logo className="h-10" /></div>
+          <div className="mb-8 lg:hidden"><Wordmark size={40} /></div>
           <h1 className="text-3xl font-extrabold text-[#1e1b4b]">Sign in</h1>
           <p className="mt-1 text-sm text-slate-500">Choose how you're signing in.</p>
 

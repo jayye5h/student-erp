@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Plus, Lock, Unlock, Loader2, Save } from "lucide-react";
+import { Plus, Lock, Unlock, Loader2, Save, CalendarClock } from "lucide-react";
 import { useApi, api, errMsg, useConfig } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader, Loader, Panel, Empty, StatusPill, Field, fmtDate } from "@/components/common";
@@ -98,6 +98,59 @@ function MarksGrid({ exam, section, subject }) {
   );
 }
 
+function DatesheetDialog({ exam, cfg, onDone }) {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState({});
+  const [busy, setBusy] = useState(false);
+  const subs = cfg.subjects.filter((s) => (s.grade_ids || []).includes(exam.grade_id));
+  useEffect(() => {
+    if (!open) return;
+    api.get(`/exams/${exam.id}/datesheet`).then(({ data }) => {
+      setRows(Object.fromEntries((data.entries || []).map((e) => [e.subject_id, { date: e.date || "", time: e.time || "", duration_min: e.duration_min || "", room: e.room || "" }])));
+    }).catch((e) => toast.error(errMsg(e)));
+  }, [open, exam.id]);
+  const set = (sid, patch) => setRows((r) => ({ ...r, [sid]: { ...(r[sid] || {}), ...patch } }));
+  const save = async () => {
+    setBusy(true);
+    try {
+      const entries = Object.entries(rows).filter(([, v]) => v.date).map(([subject_id, v]) => ({ subject_id, date: v.date, time: v.time || "", duration_min: Number(v.duration_min) || 0, room: v.room || "" }));
+      await api.put(`/exams/${exam.id}/datesheet`, { entries });
+      toast.success("Datesheet saved");
+      setOpen(false);
+      onDone?.();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><button data-testid={`exam-datesheet-${exam.id}`} className="rounded-lg p-1.5 text-slate-500 hover:bg-indigo-50" aria-label="Edit datesheet"><CalendarClock className="h-4 w-4" /></button></DialogTrigger>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader><DialogTitle>Datesheet · {exam.name}</DialogTitle></DialogHeader>
+        {subs.length === 0 ? <Empty text="No subjects configured for this grade" /> : (
+          <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
+            {subs.map((s) => {
+              const v = rows[s.id] || {};
+              return (
+                <div key={s.id} className="flex flex-wrap items-center gap-2 border-b border-indigo-50 pb-2" data-testid={`ds-row-${s.id}`}>
+                  <div className="w-full text-sm font-medium sm:w-36">{s.name}</div>
+                  <Input data-testid={`ds-date-${s.id}`} type="date" value={v.date || ""} onChange={(e) => set(s.id, { date: e.target.value })} className="h-8 w-36" />
+                  <Input data-testid={`ds-time-${s.id}`} type="time" value={v.time || ""} onChange={(e) => set(s.id, { time: e.target.value })} className="h-8 w-28" />
+                  <Input data-testid={`ds-dur-${s.id}`} type="number" placeholder="min" value={v.duration_min || ""} onChange={(e) => set(s.id, { duration_min: e.target.value })} className="h-8 w-16" />
+                  <Input data-testid={`ds-room-${s.id}`} placeholder="Room" value={v.room || ""} onChange={(e) => set(s.id, { room: e.target.value })} className="h-8 w-24" />
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <Button data-testid={`ds-save-${exam.id}`} onClick={save} disabled={busy || subs.length === 0} className="bg-indigo-600">{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Save datesheet</Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function Exams() {
   const [params] = useSearchParams();
   const { cfg, sectionLabel, sortedSections, subjectName, gradeName } = useConfig();
@@ -132,7 +185,7 @@ export default function Exams() {
           {exams.length === 0 ? <Empty /> : exams.map((e) => (
             <div key={e.id} className="flex items-center justify-between border-b border-indigo-50 py-2.5 text-sm last:border-0" data-testid={`exam-row-${e.id}`}>
               <div><div className="font-medium">{e.name} · {gradeName(e.grade_id)}</div><div className="text-xs text-slate-500">{e.type} · max {e.max_marks} · weight {e.weightage} · {fmtDate(e.start_date)}</div></div>
-              <div className="flex items-center gap-2"><StatusPill status={e.status} />{isManager && <button data-testid={`exam-lock-${e.id}`} onClick={() => lock(e)} className="rounded-lg p-1.5 text-slate-500 hover:bg-indigo-50" aria-label="Toggle lock">{e.status === "Locked" ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}</button>}</div>
+              <div className="flex items-center gap-2"><StatusPill status={e.status} />{isManager && <DatesheetDialog exam={e} cfg={cfg} onDone={mutate} />}{isManager && <button data-testid={`exam-lock-${e.id}`} onClick={() => lock(e)} className="rounded-lg p-1.5 text-slate-500 hover:bg-indigo-50" aria-label="Toggle lock">{e.status === "Locked" ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}</button>}</div>
             </div>
           ))}
         </Panel>

@@ -1,0 +1,25 @@
+{
+  "summary": "Checked the enrich_v2 demo-data fixes through the API, the DB and the UI. All 4 requested items pass. Class 8-A Unit Test 1 (2026-27) has marks for every student in all 5 subjects, and the Exams grid shows them, including Yuvraj Jadhav 17 and Aarohi Jadhav 21 in Maths. Attendance for all 50 students covers every Mon-Fri school day from 2026-04-06 to 2026-11-13, with no rows in the summer break and no duplicates. Each student has 140 rows. The admin and campus 'Attendance trend (3 weeks)' charts show 15 days (10-26 to 11-13). Yuvraj's Academic history lists months 2026-04 and 2026-06 to 2026-11, with no May. Parent emails are unique; the only shared one belongs to Sanjay Mehta's two children. Admin, teacher, parent and campus dashboards load with no page errors. The students API and the dashboard both show 50 students. The iteration-5 regression suite still passes (19/19).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "demo data (attendance)", "issue": "Earlier seed data has attendance rows on 6 Saturdays (2026-09-12 to 2026-10-17) for all 50 students. Other Saturdays have none, so September and October show more days. This is fine if the school holds Saturday classes; otherwise remove them."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Exams 8-A grid / Students list", "issues": ["Demo names repeat: an 'Aarav Mehta' in 8-A besides Aarav Mehta in 10-A, and 'Neel' three times in 8-A. Reviewers may find this confusing (cosmetic)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter6_demo_data_v2.py", "/app/test_reports/pytest/iter6.xml"],
+  "action_items": ["Optional: remove or document the Saturday attendance rows from the earlier seed.", "Optional: make the 8-A demo names distinct from the 10-A Aarav Mehta."],
+  "critical_code_review_comments": ["enrich_v2 sets the start date to max(admission_date, 2026-04-06). This is correct, but a student admitted mid-year from the earlier seed would get no rows before admission. That is intended.", "The parent-email dedup in enrich_v2 counts @example.com addresses only by the local part. It also renames emails that a real shared family uses, which is fine for demo data only. Sanjay Mehta's address is not @example.com, so it was kept."],
+  "updated_files": ["/app/backend/tests/test_iter6_demo_data_v2.py"],
+  "success_rate": {"backend": "100% (10/10 new tests; 19/19 iteration-5 regression tests)", "frontend": "100%"},
+  "seed_data_creation": "None. Tests are read-only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Today is Saturday 2026-11-14, so 'Attendance today' shows '-' as expected. Run with: pytest tests/test_iter6_demo_data_v2.py -n0. IDs: section 8-A c4471e711cc2, grade-8 UT1 exam fc45f7eb8937, Maths subject 9950faec1f1a, Yuvraj stu_b70654b75b74."
+}

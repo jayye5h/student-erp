@@ -17,12 +17,18 @@ YEAR_PATTERNS = ["April-March", "June-May", "January-December", "Custom"]
 
 
 def _check_brand(upd):
-    if upd.get("logo") and (not str(upd["logo"]).startswith("data:image/") or len(upd["logo"]) > 400_000):
-        raise HTTPException(400, "Logo must be an image under 300 KB")
+    if upd.get("logo"):
+        v = str(upd["logo"])
+        if not (v.startswith("data:image/") or v.startswith("http://") or v.startswith("https://")) or len(v) > 400_000:
+            raise HTTPException(400, "Logo must be an image under 300 KB")
     if upd.get("brand_color") and not re.fullmatch(r"#[0-9a-fA-F]{6}", upd["brand_color"]):
         raise HTTPException(400, "Brand colour must be a hex code like #4f46e5")
     if upd.get("year_pattern") and upd["year_pattern"] not in YEAR_PATTERNS:
         raise HTTPException(400, "Unknown academic year pattern")
+    if upd.get("board"):
+        from core import BOARDS
+        if upd["board"] not in BOARDS:
+            raise HTTPException(400, "Unknown board")
 
 
 @router.get("/all")
