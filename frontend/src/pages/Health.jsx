@@ -8,7 +8,7 @@ import { PageHeader, StatCard, Panel, Loader, Empty, fmtDate } from "@/component
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import HealthRecords, { HealthForm, visitFields, visitPayload } from "@/components/HealthRecords";
+import HealthRecords, { HealthForm, visitFields, visitPayload, localDate } from "@/components/HealthRecords";
 
 const OUT = { "Returned to class": "text-emerald-700 bg-emerald-50", "Rested & returned": "text-sky-700 bg-sky-50", "Sent home": "text-amber-800 bg-amber-50",
   "Picked up by parent": "text-amber-800 bg-amber-50", "Referred to hospital": "text-rose-700 bg-rose-50" };
@@ -39,7 +39,7 @@ function HealthRoom() {
   const [open, setOpen] = useState(null);
   if (!data) return <Loader />;
   const s = data.stats;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDate();
   const todays = data.visits.filter((v) => v.date === today);
   const logVisit = async (f) => {
     await api.post(`/health/${student.id}/visits`, visitPayload(f));

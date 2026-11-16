@@ -1,3 +1,4 @@
+import { userKind } from "@/lib/erpKind";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Trophy, Check, X, Send, Plus } from "lucide-react";
@@ -132,7 +133,7 @@ export function OnlineClassesPage() {
 }
 
 export function PrincipalDeskPage() {
-  const { has } = useAuth();
+  const { has, user } = useAuth();
   const { cfg, sortedSections, sectionLabel } = useConfig();
   const [f, setF] = useState({ title: "", body: "", audio_url: "", video_url: "", audience: "all", target_ids: [] });
   const [key, setKey] = useState(0);
@@ -147,9 +148,10 @@ export function PrincipalDeskPage() {
     }
   };
   const targets = f.audience === "grade" ? (cfg?.grades || []).map((g) => [g.id, g.name]) : f.audience === "section" ? (sortedSections || []).map((s) => [s.id, sectionLabel(s.id)]) : [];
+  const deskTitle = userKind(user) === "school" ? "Principal's desk" : "Director's desk";
   return (
     <div>
-      <PageHeader eyebrow="Communication" title="Principal's desk" subtitle="Publish text, audio and video messages to chosen audiences." />
+      <PageHeader eyebrow="Communication" title={deskTitle} subtitle="Publish text, audio and video messages to chosen audiences." />
       <div className="grid gap-4 lg:grid-cols-5">
         {has("institution_admin", "principal") && (
           <Panel title="New message" className="lg:col-span-3" testid="pmsg-form">

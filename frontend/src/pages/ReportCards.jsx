@@ -8,8 +8,45 @@ import { PageHeader, Loader, Panel, Empty, StatusPill } from "@/components/commo
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import ReportHistory from "@/components/ReportHistory";
+
+function FamilyReportCards() {
+  const { data } = useApi("/dashboard/family");
+  const { has } = useAuth();
+  const [idx, setIdx] = useState(() => Number(new URLSearchParams(window.location.search).get("child") || 0));
+  if (!data) return <Loader />;
+  const kids = data.children || [];
+  const c = kids[idx] || kids[0];
+  return (
+    <div>
+      <PageHeader eyebrow={has("parent") ? "Parent portal" : "Student portal"} title="Report Cards"
+        subtitle="Year-on-year results — every subject, exam-wise marks, class rank, attendance and teacher remarks. Download any year as a PDF." />
+      {!c ? <Empty text="No student is linked to your account yet." /> : (
+        <>
+          {kids.length > 1 && (
+            <div className="mb-5 flex flex-wrap gap-2" data-testid="rh-child-selector">
+              {kids.map((k, i) => (
+                <button key={k.id} data-testid={`rh-child-${i}`} onClick={() => setIdx(i)}
+                  className={`rounded-xl border px-4 py-2 text-left text-sm ${k.id === c.id ? "border-indigo-600 bg-indigo-600 text-white" : "border-indigo-100 bg-white"}`}>
+                  <div className="font-semibold">{k.name}</div><div className={`text-xs ${k.id === c.id ? "text-indigo-100" : "text-slate-500"}`}>{k.class}</div>
+                </button>
+              ))}
+            </div>
+          )}
+          <ReportHistory sid={c.id} key={c.id} />
+        </>
+      )}
+    </div>
+  );
+}
 
 export default function ReportCards() {
+  const { has } = useAuth();
+  const staff = has("institution_admin", "principal", "teacher", "campus_admin");
+  return staff || !has("parent", "student") ? <StaffReportCards /> : <FamilyReportCards />;
+}
+
+function StaffReportCards() {
   const { cfg, sortedSections, sectionLabel, currentYear } = useConfig();
   const { has } = useAuth();
   const manager = has("institution_admin", "principal");

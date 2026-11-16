@@ -55,7 +55,7 @@ export function LeaveDialog({ studentId, onDone }) {
   );
 }
 
-function ChildView({ c, isParent, reload }) {
+function ChildView({ c, idx = 0, isParent, reload }) {
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <TodayTimetable c={c} />
@@ -81,7 +81,7 @@ function ChildView({ c, isParent, reload }) {
       <div className="lg:col-span-3"><HealthRecords sid={c.id} key={`h-${c.id}`} /></div>
       <CertificatesPanel sid={c.id} key={`c-${c.id}`} canIssue={false} />
       {isParent && <ConsentPanel sid={c.id} key={`cs-${c.id}`} />}
-      <Panel title="Report cards" testid="child-report-cards">
+      <Panel title="Report cards" testid="child-report-cards" action={<Link to={`/app/report-cards?child=${idx}`} data-testid="child-rc-history-link" className="text-xs font-semibold text-indigo-600">Year-on-year →</Link>}>
         {c.report_cards.length === 0 ? <Empty text="No published report cards yet" /> : c.report_cards.map((r) => (
           <Link key={r.id} to={`/app/report-cards/${r.id}`} data-testid={`child-report-${r.id}`} className="lift mb-2 flex items-center justify-between rounded-xl border border-indigo-100 px-4 py-3">
             <div><div className="font-semibold">{r.academic_year}</div><div className="text-xs text-slate-500">Rank {r.rank ?? "—"}</div></div>
@@ -139,7 +139,7 @@ export default function FamilyDashboard() {
             <StatCard testid="child-roll" label="Roll no." value={c.roll_no} icon={FileText} tone="sky" hint={c.admission_no} />
           </div>
           <HealthAlert sid={c.id} key={`ha-${c.id}`} />
-          <ChildView c={c} isParent={isParent} reload={mutate} />
+          <ChildView c={c} idx={idx} isParent={isParent} reload={mutate} />
           <Panel title={<span className="flex items-center gap-2"><Bell className="h-4 w-4" /> Notifications</span>} className="mt-6" testid="family-notifications">
             {data.notifications.filter((n) => n.student_id === c.id).length === 0 ? <Empty text="No notifications" /> : data.notifications.filter((n) => n.student_id === c.id).map((n) => (
               <div key={n.id} className="border-b border-indigo-50 py-2.5 text-sm last:border-0"><div>{n.message}</div><div className="text-xs text-slate-400">{fmtDateTime(n.created_at)}</div></div>

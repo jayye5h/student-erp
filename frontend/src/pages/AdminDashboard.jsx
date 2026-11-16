@@ -10,12 +10,12 @@ import { OnlineClassesPanel, MessagesPanel } from "@/components/StudentExtras";
 const FUNNEL = ["Enquiry", "Application", "Documents", "Verification", "Test/Interview", "Offer", "Accepted", "Enrolled"];
 
 function AlertsPanel() {
-  const { data } = useApi("/attendance/alerts");
+  const { data, error } = useApi("/attendance/alerts");
   const { sectionLabel } = useConfig();
   return (
     <Panel testid="chronic-alerts-panel" title={<span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-rose-500" /> Chronic absenteeism</span>}
-      action={<span className="text-xs text-slate-500">below {data?.threshold}%</span>}>
-      {!data ? <Loader /> : data.students.length === 0 ? <Empty text="No students below threshold" /> : (
+      action={data?.threshold != null && <span className="text-xs text-slate-500">below {data.threshold}%</span>}>
+      {error ? <Empty text="Attendance isn't set up for the current session yet" /> : !data ? <Loader /> : data.students.length === 0 ? <Empty text="No students below threshold" /> : (
         <div className="divide-y divide-indigo-50">
           {data.students.slice(0, 8).map((s) => (
             <Link key={s.id} to={`/app/students/${s.id}`} data-testid={`alert-student-${s.id}`} className="flex items-center justify-between py-2.5 text-sm hover:text-indigo-700">

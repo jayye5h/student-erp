@@ -524,7 +524,10 @@ async def fill_health(c):
     studs = c["students"]
     fam_ids = {s["id"] for s in c["family"]}
     al, ck, vx, vs, md, gr = [], [], [], [], [], []
-    has_growth = {x["student_id"] for x in await db.health_records.find({"tenant_id": tid}, {"_id": 0, "student_id": 1}).to_list(5000)}
+    last_growth = {}
+    for x in await db.health_records.find({"tenant_id": tid}, {"_id": 0, "student_id": 1, "height_cm": 1, "weight_kg": 1, "date": 1}).sort("date", 1).to_list(10000):
+        last_growth[x["student_id"]] = x
+    has_growth = set(last_growth)
     ay = (c["ay"] or {}).get("name", "")
     for i, s in enumerate(studs):
         med = (s.get("medical") or "").lower()
@@ -548,8 +551,13 @@ async def fill_health(c):
         # check-ups
         dob_y = int((s.get("dob") or "2012")[:4])
         age = TODAY.year - dob_y
-        h = round(min(185, 100 + age * 5.4) + rnd.uniform(-5, 5), 1) if age < 17 else round(rnd.uniform(152, 182), 1)
-        w = round(min(80, 14 + age * 2.7) + rnd.uniform(-4, 4), 1) if age < 17 else round(rnd.uniform(46, 78), 1)
+        prev = last_growth.get(s["id"])
+        if prev:  # continue the student's own growth curve
+            h = round(prev["height_cm"] + (rnd.uniform(0.8, 3.0) if age < 17 else rnd.uniform(0, 0.5)), 1)
+            w = round(prev["weight_kg"] + rnd.uniform(0.2, 1.8), 1)
+        else:
+            h = round(min(178, 100 + age * 5.2) + rnd.uniform(-4, 4), 1) if age < 17 else round(rnd.uniform(152, 182), 1)
+            w = round(min(72, 14 + age * 2.6) + rnd.uniform(-3, 3), 1) if age < 17 else round(rnd.uniform(46, 78), 1)
         bmi = round(w / ((h / 100) ** 2), 1)
         cdate = (TODAY - timedelta(days=60 + i % 20)).isoformat()
         vl, vr = rnd.choice([("6/6", "6/6"), ("6/6", "6/6"), ("6/9", "6/6"), ("6/12", "6/9")])
@@ -564,7 +572,8 @@ async def fill_health(c):
                         doctor="Dr. A. Mehra (dental camp)", findings="School dental camp screening", recommendations="", academic_year=ay, recorded_by=nurse))
         if s["id"] not in has_growth:
             for k in (2, 1):
-                gh, gw = round(h - k * rnd.uniform(3, 6), 1), round(w - k * rnd.uniform(1.5, 3.5), 1)
+                gh = round(h - k * (rnd.uniform(4, 6) if age < 17 else rnd.uniform(0.3, 1.2)), 1)
+                gw = round(w - k * (rnd.uniform(2, 3.5) if age < 17 else rnd.uniform(0.5, 2)), 1)
                 gr.append(T(tid, student_id=s["id"], date=f"{TODAY.year - k}-07-1{k}", height_cm=gh, weight_kg=gw, bmi=round(gw / ((gh / 100) ** 2), 1), vision="6/6",
                             notes="Annual check-up", academic_year=f"{TODAY.year - k}-{str(TODAY.year - k + 1)[2:]}", recorded_by=nurse))
         gr.append(T(tid, student_id=s["id"], date=cdate, height_cm=h, weight_kg=w, bmi=bmi, vision=f"{vl}/{vr}", notes="Annual check-up", academic_year=ay, recorded_by=nurse))
@@ -605,7 +614,8 @@ async def fill_health(c):
     if c["family"]:
         k = c["family"][0]
         al.append(T(tid, student_id=k["id"], allergen="Strawberries", type="Food", severity="Mild", severity_rank=0, reaction="Itchy rash around mouth",
-                    action_plan="Avoid; antihistamine if needed", status="Unverified", reported_by=k.get("parent_name") or "Parent", reported_by_role="parent"))
+                    action_plan="Avoid; antihistamine if needed", status="Unverified", reported_by=k.get("parent_name") or "Parent", reported_by_role="parent",
+                    reported_by_user_id=(k.get("parent_user_ids") or [""])[0]))
     for coll, docs in (("health_allergies", al), ("health_checkups", ck), ("health_vaccinations", vx), ("health_visits", vs), ("health_medicines", md), ("health_records", gr)):
         if docs:
             await db[coll].insert_many(docs)
@@ -858,8 +868,169 @@ async def fill_coaching():
                                                 for k, (ev, m) in enumerate([("batch.absent", f"{kid['name']} was absent from JEE Morning A1 today."),
                                                                              ("circular.published", "New circular: All-India Test Series — schedule released"),
                                                                              ("test.result", f"{kid['name']} scored 212/300 in AITS Phase 1.")])])
+    if not await db.academic_years.find_one({"tenant_id": AP}):
+        await db.academic_years.insert_one(T(AP, name="2026-27", start_date="2026-04-01", end_date="2027-03-31", is_current=True, status="Active"))
+    if not await db.leads.find_one({"tenant_id": AP}):
+        stages = ["Enquiry", "Enquiry", "Application", "Documents", "Test/Interview", "Offer", "Accepted", "Waitlisted", "Enquiry"]
+        order = ["Enquiry", "Application", "Documents", "Verification", "Test/Interview", "Offer", "Accepted"]
+        camp = await db.campuses.find_one({"tenant_id": AP}, {"_id": 0}) or {}
+        for i, stg in enumerate(stages):
+            nm = ["Harsh Vardhan", "Pihu Sharma", "Rudra Meena", "Anvi Joshi", "Dev Kumawat", "Siya Rathore", "Kabir Choudhary", "Mahi Soni", "Vedant Pareek"][i]
+            upto = order[: order.index(stg) + 1] if stg in order else order[:5] + [stg]
+            start = TODAY - timedelta(days=3 * len(upto) + i)
+            hist = [{"stage": s_, "at": (start + timedelta(days=3 * k)).isoformat() + "T10:00:00+00:00", "by": a_name, "note": ""} for k, s_ in enumerate(upto)]
+            await db.leads.insert_one(T(AP, ref=f"APX-2026-{i + 1:04d}", student_name=nm, dob=f"2010-0{i % 9 + 1}-1{i}", gender="Female" if nm.split()[0] in ("Pihu", "Anvi", "Siya", "Mahi") else "Male",
+                                        parent_name=f"Parent of {nm.split()[0]}", parent_mobile=f"+91 98290 3{i:04d}", parent_email="", grade_id="", campus_id=camp.get("id", ""),
+                                        source=["Website", "Walk-in", "Seminar", "Alumni Referral", "Social Media", "Phone", "Website", "Walk-in", "Seminar"][i], stage=stg, stage_history=hist,
+                                        previous_school={"school": "Kota Public School", "board": "CBSE", "last_class": "Class 10", "reason": "JEE / NEET coaching"},
+                                        documents=[{"name": dn, "status": "Submitted"} for dn in ["Class 10 marksheet", "Photograph", "ID proof"]],
+                                        test_score=rnd.randint(50, 95) if stg in ("Test/Interview", "Offer", "Accepted", "Waitlisted") else None, interview_score=None,
+                                        remarks=[], ai_score=None, assigned_to=a_name, medical="", created_at=hist[0]["at"]))
+        await db.counters.update_one({"_id": f"{AP}:lead_ref"}, {"$set": {"n": len(stages)}}, upsert=True)
+    if not await db.achievements.find_one({"tenant_id": AP, "status": {"$in": ["Submitted", "Verified"]}}):
+        for k, st in enumerate(["Submitted", "Verified"]):
+            s = studs[(k + 2) % len(studs)]
+            await db.achievements.insert_one(T(AP, student_id=s["id"], student_name=s["name"], section_id=None, title=["NTSE Stage 1 — qualified", "KVPY interview call"][k], category="Academic",
+                                               level="National", date=(TODAY - timedelta(days=6 + k)).isoformat(), description="", evidence_url="", status=st, hall_of_fame=False,
+                                               submitted_by=s.get("parent_name") or s["name"], history=[]))
     await db.tenants.update_one({"id": AP}, {"$set": {"complete_seeded": True}})
     print("Apex coaching topped up")
+
+
+# ---------------------------------------------------------------- year-on-year report card history (5 past years)
+
+REMARKS = [(85, ["An outstanding year — {n} leads by example and shows real curiosity in every subject.", "Excellent, consistent work. {n} should now aim for depth through extra reading and olympiad practice."]),
+           (70, ["A very good year. {n} is attentive and hard-working; more revision of weaker topics will lift results further.", "Good progress across subjects. {n} participates well — keep up the steady effort."]),
+           (55, ["A satisfactory year. {n} understands the basics; regular practice and asking doubts in class will help.", "Fair performance. {n} needs to be more consistent with homework and revision."]),
+           (0, ["{n} needs focused support. Daily practice and closer follow-up at home are strongly advised.", "Results show gaps in fundamentals; remedial classes have been recommended for {n}."])]
+EXAMS_STD = [("Periodic Test 1", 20, 1), ("Half-Yearly Examination", 80, 2), ("Periodic Test 2", 20, 1), ("Annual Examination", 80, 3)]
+EXAMS_BOARD = [("Periodic Test 1", 20, 1), ("Half-Yearly Examination", 80, 1), ("Pre-Board Examination", 80, 1), ("Board Examination", 100, 3)]
+
+
+def subjects_for(cls_no, stream=None):
+    if cls_no <= 5:
+        return ["Computer Science", "English", "EVS", "Hindi", "Mathematics"]
+    if cls_no <= 8:
+        return ["English", "Hindi", "Mathematics", "Sanskrit", "Science", "Social Science"]
+    if cls_no <= 10:
+        return ["English", "Hindi", "Information Technology", "Mathematics", "Science", "Social Science"]
+    if stream == "commerce":
+        return ["Accountancy", "Business Studies", "Economics", "English", "Mathematics"]
+    return ["Chemistry", "Computer Science", "English", "Mathematics", "Physics"]
+
+
+def _remark(pct, name):
+    for lo, opts in REMARKS:
+        if pct >= lo:
+            return rnd.choice(opts).format(n=name.split()[0])
+
+
+def _hist_card(tid, s, year, cls_no, section, ability, aff, board_exam, class_teacher, sub_ids, stream=None, external=None):
+    from core import grade_for
+    exams = EXAMS_BOARD if board_exam else EXAMS_STD
+    rows, pcts = [], []
+    for sub in subjects_for(cls_no, stream):
+        a = aff.setdefault(sub, rnd.gauss(0, 0.06))
+        er, num, den = [], 0.0, 0.0
+        for en, mx, w in exams:
+            v = max(0.15, min(1.0, rnd.gauss(ability + a, 0.06)))
+            mk = round(v * mx)
+            er.append({"exam": en, "max": mx, "marks": mk, "absent": False})
+            num += mk / mx * w
+            den += w
+        pct = round(100 * num / den, 1)
+        g, gp, band = grade_for("CBSE", pct)
+        rows.append({"subject": sub, "subject_id": sub_ids.get(sub, ""), "exams": er, "percentage": pct, "grade": g, "grade_point": gp, "band": band,
+                     "result": "Pass" if pct >= 33 else "Fail", "incomplete": False})
+        pcts.append(pct)
+    overall = round(sum(pcts) / len(pcts), 1)
+    og, _, oband = grade_for("CBSE", overall)
+    total = rnd.randint(205, 224)
+    att_p = max(0.78, min(0.99, rnd.gauss(0.93, 0.03)))
+    absent = round(total * (1 - att_p))
+    late, leave = rnd.randint(0, 6), rnd.randint(0, 4)
+    present = total - absent - leave
+    y0 = int(year[:4])
+    doc = T(tid, subjects=rows, overall={"percentage": overall, "grade": og, "band": oband, "cgpa": round(sum(x["grade_point"] for x in rows) / len(rows), 1),
+                                        "result": "Pass" if all(x["result"] == "Pass" for x in rows) else "Fail"},
+            attendance={"counts": {"Present": present - late, "Late": late, "Absent": absent, "Leave": leave}, "total": total, "percentage": round(100 * (present + leave) / total, 1)},
+            incomplete_subjects=[], student_id=s["id"], student_name=s["name"], admission_no=s.get("admission_no"), dob=s.get("dob"), parent_name=s.get("parent_name"),
+            academic_year_id="", academic_year=year, grade=f"Class {cls_no}", section=section, section_id="", roll_no=(s.get("current") or {}).get("roll_no"),
+            class_teacher=class_teacher, format="CBSE", board="CBSE", generated_at=f"{y0 + 1}-03-25T10:00:00+00:00", status="Published",
+            teacher_remark=_remark(overall, s["name"]), ai_remark="", published_at=f"{y0 + 1}-03-31T10:00:00+00:00", published_by="Principal", historical=True)
+    if external:
+        doc.update(external=True, school=external, verification="Verified at admission", class_size=rnd.randint(36, 44))
+        doc["rank"] = max(1, min(doc["class_size"], round((1 - ability) * doc["class_size"] * 1.6)))
+    return doc
+
+
+async def fill_report_history(c):
+    tid = c["tid"]
+    if await db.report_cards.find_one({"tenant_id": tid, "historical": True}):
+        return 0
+    cur_y = int(c["ay"]["name"][:4])
+    years = [f"{cur_y - k}-{str(cur_y - k + 1)[2:]}" for k in range(5, 0, -1)]
+    for y in years:
+        if not await db.academic_years.find_one({"tenant_id": tid, "name": y}):
+            await db.academic_years.insert_one(T(tid, name=y, start_date=f"{y[:4]}-04-01", end_date=f"{int(y[:4]) + 1}-03-31", is_current=False, status="Closed"))
+    sub_ids = {x["name"]: x["id"] for x in c["subjects"]}
+    existing = {(x["student_id"], x["academic_year"]): x for x in await db.report_cards.find({"tenant_id": tid}, {"_id": 0}).to_list(5000)}
+    teachers = [u["name"] for u in c["users"] if "teacher" in (u.get("roles") or [])] or ["Class Teacher"]
+    new, groups = [], {}
+    for i, s in enumerate(c["students"]):
+        cur = s.get("current") or {}
+        gname = c["grades"].get(cur.get("grade_id"), {}).get("name", "")
+        sec = next((x for x in c["sections"] if x["id"] == cur.get("section_id")), {})
+        latest = existing.get((s["id"], years[-1]))
+        base = (latest["overall"]["percentage"] / 100) if latest else rnd.uniform(0.5, 0.9)
+        drift = rnd.uniform(-0.035, 0.035)
+        aff = {}
+        if tid == CH:
+            yr = 2 if "Year 2" in gname else 1
+            stream = "commerce" if gname.startswith("BBA") else "science"
+            prev_school = ((s.get("previous_records") or [{}])[0]).get("school") or "DAV Public School, Chandigarh"
+            for k, y in enumerate(reversed(years), start=1):  # k=1 → last year
+                if (s["id"], y) in existing:
+                    continue
+                cls_no = 12 - (k - yr)  # Year-2 students did Class 12 two years ago
+                if cls_no > 12:
+                    continue
+                d = _hist_card(tid, s, y, cls_no, rnd.choice("ABCD"), max(0.4, min(0.95, base - drift * k)), aff, cls_no in (10, 12), f"{rnd.choice(['Mrs.', 'Mr.'])} {rnd.choice(['Sharma', 'Gill', 'Arora', 'Bedi'])}",
+                               {}, stream, external=prev_school)
+                new.append(d)
+                if cls_no == 12 and s.get("previous_records"):
+                    await db.students.update_one({"tenant_id": tid, "id": s["id"]}, {"$set": {"previous_records.0.percentage": d["overall"]["percentage"],
+                                                                                            "previous_records.0.academic_year": y}})
+            continue
+        try:
+            n_now = int(gname.split()[-1])
+        except ValueError:
+            continue
+        for k, y in enumerate(reversed(years), start=1):
+            cls_no = n_now - k
+            if cls_no < 1:
+                continue
+            if (s["id"], y) in existing:
+                groups.setdefault((cur.get("section_id"), y), []).append(existing[(s["id"], y)])
+                continue
+            d = _hist_card(tid, s, y, cls_no, sec.get("name", "A"), max(0.35, min(0.96, base - drift * k)), aff, cls_no == 10,
+                           teachers[(i // 10 + k) % len(teachers)], sub_ids)
+            new.append(d)
+            groups.setdefault((cur.get("section_id"), y), []).append(d)
+    # class ranks for every historical class
+    for grp in groups.values():
+        ranked = sorted(grp, key=lambda x: -(x["overall"]["percentage"] or 0))
+        for rk, d in enumerate(ranked, start=1):
+            d["rank"], d["class_size"] = rk, len(ranked)
+    if new:
+        await db.report_cards.insert_many([dict(d) for d in new])
+    for grp in groups.values():
+        for d in grp:
+            if not d.get("historical"):
+                await db.report_cards.update_one({"tenant_id": tid, "id": d["id"]}, {"$set": {"rank": d["rank"], "class_size": d["class_size"]}})
+    if tid == CH:  # current semester is still running → shown live as "in progress"
+        await db.report_cards.update_many({"tenant_id": tid, "academic_year_id": c["ay"]["id"], "status": "Published"}, {"$set": {"status": "Draft"}})
+    return len(new)
 
 
 async def main():
@@ -880,6 +1051,7 @@ async def main():
         c = await ctx(tid)  # refresh (nurse / users)
         res["health_visits"] = await fill_health(c)
         res["family"] = await fill_family_extras(c)
+        res["report_history"] = await fill_report_history(c)
         print(tid, res)
     await fill_coaching()
     return created

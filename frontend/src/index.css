@@ -90,7 +90,12 @@
     to { opacity: 1; transform: translateY(0); }
 }
 
+.print-card { display: none; }
+
 @media print {
+    body.printing-card > *:not(.print-card) { display: none !important; }
+    body.printing-card .print-card { display: block; }
+    body.printing-card .print-card .print-area { page-break-inside: avoid; }
     .no-print { display: none !important; }
     body { background: white; }
     .print-area { box-shadow: none !important; border: none !important; }

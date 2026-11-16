@@ -14,6 +14,7 @@ from core import (current_principal, require, Principal, Repo, audit, notify, no
 from mailer import send_email, EMAIL_FROM_NAME
 
 router = APIRouter(tags=["health"])
+_BG = set()  # keep references to background email tasks
 log = logging.getLogger("biglyp.health")
 
 ALLERGY_TYPES = ("Food", "Medicine", "Environmental", "Insect", "Other")
@@ -114,11 +115,11 @@ async def health_profile(sid: str, p: Principal = Depends(current_principal)):
     out = {
         "student": {k: s.get(k) for k in ("id", "name", "admission_no", "blood_group", "dob", "gender", "emergency_contact", "parent_name", "parent_mobile")},
         "allergies": await r.find("health_allergies", {**q, "deleted": {"$ne": True}}, sort=[("severity_rank", -1), ("created_at", 1)]),
-        "checkups": await r.find("health_checkups", q, sort=[("date", -1)]),
-        "visits": await r.find("health_visits", q, sort=[("date", -1), ("time_in", -1)]),
-        "vaccinations": await r.find("health_vaccinations", q, sort=[("status", 1), ("due_date", 1), ("date_given", -1)]),
-        "medicines": await r.find("health_medicines", q, sort=[("date", -1), ("time", -1)]),
-        "growth": await r.find("health_records", q, sort=[("date", 1)]),
+        "checkups": await r.find("health_checkups", {**q, "deleted": {"$ne": True}}, sort=[("date", -1)]),
+        "visits": await r.find("health_visits", {**q, "deleted": {"$ne": True}}, sort=[("date", -1), ("time_in", -1)]),
+        "vaccinations": await r.find("health_vaccinations", {**q, "deleted": {"$ne": True}}, sort=[("status", 1), ("due_date", 1), ("date_given", -1)]),
+        "medicines": await r.find("health_medicines", {**q, "deleted": {"$ne": True}}, sort=[("date", -1), ("time", -1)]),
+        "growth": await r.find("health_records", {**q, "deleted": {"$ne": True}}, sort=[("date", 1)]),
         "can_edit": _staff(p),
         "can_report": p.has("parent") and not _staff(p),
         "options": {"allergy_types": ALLERGY_TYPES, "severity": SEVERITY, "checkup_types": CHECKUP_TYPES, "outcomes": OUTCOMES,
@@ -137,7 +138,7 @@ async def add_allergy(sid: str, body: AllergyIn, p: Principal = Depends(current_
         raise HTTPException(403, "Only parents or health staff can add allergies")
     staff = _staff(p)
     doc = await r.insert("health_allergies", {**body.model_dump(), "student_id": sid, "severity_rank": SEVERITY.index(body.severity),
-                                              "status": "Verified" if staff else "Unverified", "reported_by": p.name,
+                                              "status": "Verified" if staff else "Unverified", "reported_by": p.name, "reported_by_user_id": p.user_id,
                                               "reported_by_role": "staff" if staff else "parent",
                                               **({"verified_by": p.name, "verified_at": now_iso()} if staff else {})})
     if not staff:
@@ -160,7 +161,7 @@ async def verify_allergy(sid: str, aid: str, p: Principal = Depends(require("hea
 async def delete_allergy(sid: str, aid: str, p: Principal = Depends(current_principal)):
     r, s = await _student_for(p, sid)
     doc = await _health_ok(r, sid, "health_allergies", aid)
-    if not (_staff(p) or (p.has("parent") and doc.get("status") == "Unverified" and doc.get("reported_by") == p.name)):
+    if not (_staff(p) or (p.has("parent") and doc.get("status") == "Unverified" and doc.get("reported_by_user_id") == p.user_id)):
         raise HTTPException(403, "Only health staff can remove a verified allergy")
     await r.update("health_allergies", {"id": aid}, {"deleted": True, "removed_by": p.name, "removed_at": now_iso()})
     await audit(p, "health.allergy.delete", "student", sid, doc["allergen"])
@@ -245,7 +246,9 @@ async def add_visit(sid: str, body: VisitIn, p: Principal = Depends(require("hea
         msg = (f"Health room: {s['name']} visited the school nurse at {body.time_in} on {body.date} for {body.complaint}. "
                f"Outcome: {body.outcome}.{' Please contact the school.' if body.outcome in ('Sent home', 'Picked up by parent', 'Referred to hospital') else ''}")
         await notify(p.tenant_id, "health.visit", msg, s, channels=("in_app", "sms"))
-        asyncio.create_task(_email_parent(p.tenant_id, s, doc, tenant.get("name", "School")))
+        task = asyncio.create_task(_email_parent(p.tenant_id, s, doc, tenant.get("name", "School")))
+        _BG.add(task)
+        task.add_done_callback(_BG.discard)
     await audit(p, "health.visit.add", "student", sid, f"{body.complaint} → {body.outcome}")
     return doc
 
@@ -271,7 +274,25 @@ async def mark_vaccine_given(sid: str, vid: str, p: Principal = Depends(require(
     r, s = await _student_for(p, sid)
     await _health_ok(r, sid, "health_vaccinations", vid)
     await r.update("health_vaccinations", {"id": vid}, {"status": "Given", "date_given": today_str(), "recorded_by": p.name})
+    await audit(p, "health.vaccine.given", "student", sid, vid)
     return {"ok": True}
+
+
+KINDS = {"visits": "health_visits", "checkups": "health_checkups", "vaccinations": "health_vaccinations", "medicines": "health_medicines"}
+
+
+@router.delete("/health/{sid}/{kind}/{rid}")
+async def remove_entry(sid: str, kind: str, rid: str, p: Principal = Depends(require("health:manage"))):
+    """Soft-remove a mistaken visit / check-up / vaccination / medicine entry (kept for audit)."""
+    if kind not in KINDS:
+        raise HTTPException(404, "Not found")
+    r, s = await _student_for(p, sid)
+    doc = await _health_ok(r, sid, KINDS[kind], rid)
+    await r.update(KINDS[kind], {"id": rid}, {"deleted": True, "removed_by": p.name, "removed_at": now_iso()})
+    if kind == "checkups":
+        await r.update("health_records", {"checkup_id": rid}, {"deleted": True})
+    await audit(p, f"health.{kind}.remove", "student", sid, rid)
+    return {"ok": True, "id": doc["id"]}
 
 
 @router.post("/health/{sid}/medicines")
@@ -296,10 +317,10 @@ async def health_overview(p: Principal = Depends(require("health:manage"))):
     r = Repo(p)
     t = date.today()
     week = (t - timedelta(days=6)).isoformat()
-    visits = await r.find("health_visits", {"date": {"$gte": (t - timedelta(days=30)).isoformat()}}, sort=[("date", -1), ("time_in", -1)], limit=300)
+    visits = await r.find("health_visits", {"deleted": {"$ne": True}, "date": {"$gte": (t - timedelta(days=30)).isoformat()}}, sort=[("date", -1), ("time_in", -1)], limit=300)
     allergies = await r.find("health_allergies", {"deleted": {"$ne": True}}, sort=[("severity_rank", -1)], limit=1000)
-    vax = await r.find("health_vaccinations", {"status": {"$in": ["Due", "Overdue"]}}, sort=[("due_date", 1)], limit=500)
-    meds = await r.find("health_medicines", {"date": {"$gte": week}}, sort=[("date", -1), ("time", -1)], limit=200)
+    vax = await r.find("health_vaccinations", {"deleted": {"$ne": True}, "status": {"$in": ["Due", "Overdue"]}}, sort=[("due_date", 1)], limit=500)
+    meds = await r.find("health_medicines", {"deleted": {"$ne": True}, "date": {"$gte": week}}, sort=[("date", -1), ("time", -1)], limit=200)
     ids = {x["student_id"] for x in allergies + vax + meds + visits}
     studs = {s["id"]: s for s in await r.find("students", {"id": {"$in": list(ids)}}, proj={"id": 1, "name": 1, "admission_no": 1, "current": 1})}
     secs = {x["id"]: x for x in await r.find("sections", {})}

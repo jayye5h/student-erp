@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, Circle, Printer, Plus, ShieldCheck, History, T
 import { useApi, api, errMsg, assetUrl } from "@/lib/api";
 import { ActivitiesPanel } from "@/components/StudentExtras";
 import HealthRecords from "@/components/HealthRecords";
+import ReportHistory from "@/components/ReportHistory";
 import { CertificatesPanel, ConsentPanel } from "@/components/Certificates";
 import { TransportStudentCard } from "@/pages/Transport";
 import { useNavigate } from "react-router-dom";
@@ -294,13 +295,14 @@ export default function StudentProfile() {
       </div>
       <Tabs defaultValue="overview">
         <TabsList className="mb-6 flex h-auto flex-wrap justify-start bg-white p-1">
-          {[["overview", "Overview"], ["personal", "Personal & family"], ["academic", "Academic history"], ["previous", "Previous school"], ["health", "Health & activities"], ["documents", "Documents"], ["library", "Library"], ["transport", "Transport"], ["certificates", "Certificates"], ["comms", "Communication"]].map(([v, l]) => (
+          {[["overview", "Overview"], ["personal", "Personal & family"], ["academic", "Academic history"], ["report-cards", "Report cards"], ["previous", "Previous school"], ["health", "Health & activities"], ["documents", "Documents"], ["library", "Library"], ["transport", "Transport"], ["certificates", "Certificates"], ["comms", "Communication"]].map(([v, l]) => (
             <TabsTrigger key={v} value={v} data-testid={`profile-tab-${v}`} className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white">{l}</TabsTrigger>
           ))}
         </TabsList>
         <TabsContent value="overview"><Overview s={s} canManage={canManage} reload={mutate} /></TabsContent>
         <TabsContent value="personal"><Personal s={s} canManage={canManage || has("campus_admin")} reload={mutate} /></TabsContent>
         <TabsContent value="academic"><Academic s={s} /></TabsContent>
+        <TabsContent value="report-cards"><ReportHistory sid={s.id} /></TabsContent>
         <TabsContent value="previous"><Previous s={s} canManage={canManage} reload={mutate} /></TabsContent>
         <TabsContent value="health" className="grid gap-6 lg:grid-cols-2"><div className="lg:col-span-2"><HealthRecords sid={s.id} /></div><PeriodSummary sid={s.id} /><div className="lg:col-span-2"><ActivitiesPanel sid={s.id} canRecord={canManage || has("teacher")} /></div></TabsContent>
         <TabsContent value="documents"><DocumentsTab sid={s.id} /></TabsContent>

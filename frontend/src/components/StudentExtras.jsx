@@ -1,3 +1,5 @@
+import { useAuth } from "@/context/AuthContext";
+import { userKind } from "@/lib/erpKind";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Download, Plus, Trophy, HeartPulse, Video, Megaphone, ExternalLink } from "lucide-react";
@@ -154,8 +156,9 @@ export function OnlineClassesPanel({ limit = 5, sectionId }) {
 
 export function MessagesPanel({ limit = 3 }) {
   const { data } = useApi("/principal-messages");
+  const { user } = useAuth();
   return (
-    <Panel testid="principal-messages-panel" title={<span className="flex items-center gap-2"><Megaphone className="h-4 w-4 text-violet-500" /> Principal's desk</span>}>
+    <Panel testid="principal-messages-panel" title={<span className="flex items-center gap-2"><Megaphone className="h-4 w-4 text-violet-500" /> {userKind(user) === "school" ? "Principal's desk" : "Director's desk"}</span>}>
       {!data ? <Loader /> : data.length === 0 ? <Empty text="No messages" /> : data.slice(0, limit).map((m) => (
         <div key={m.id} className="border-b border-indigo-50 py-2 last:border-0" data-testid={`pmsg-${m.id}`}>
           <div className="text-sm font-semibold text-[#1e1b4b]">{m.title}</div>

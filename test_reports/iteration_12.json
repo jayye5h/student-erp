@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 12: tested the Health Records module, the School/College/Coaching login page and ERP wordmark, and demo-data completeness for Greenfield, Chitkara and Apex. Backend: new pytest suite of 82 tests, all passing. It covers the health-room overview for 5 staff roles; logging a visit and the notifications it creates (in_app Delivered, sms 'Logged (not sent)', email Skipped for demo addresses); check-up BMI and growth point; vaccine Given/Due rules and mark-given; medicine 'No consent' returns 400; the allergy flow (staff entries are Verified, parent entries Unverified, parent can only remove their own unverified entry, verify needs health:manage); parent POST visits returns 403; teacher 403; student can read own record; cross-tenant 404; family dashboards and 15 module lists for 4 family accounts; Chitkara UGC grades; admin dashboards; Apex pages, 3 courses and 3 batches. Frontend (Playwright): login type buttons change the title, wordmark and pre-filled emails correctly; nurse lands on /app/health with all 6 stat cards non-zero; a visit row opens the HealthRecords dialog and all 7 tabs work; staff UI flows for visit, check-up, vaccine (missing-date error shown), medicine (no-consent error toast) and allergy work; parent dashboard shows the health alert banner and HealthRecords for both children; parent Health page has a child selector, only 'Report allergy', Unverified status, and can remove their own entry; teacher has no Health nav and the profile health tab shows a 'restricted' message; Chitkara and Apex show INSTITUTE ERP and \"Director's Desk\". Problems found: Apex admin dashboard (no current academic year, so attendance/alerts returns 400 and the panel spins forever), and Principal's label leftovers on Director's Desk screens.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/attendance/alerts (Apex)", "issue": "Returns 400 'No current academic year configured' for admin@apex.demo, because the Apex tenant has no academic_years doc with is_current. The admin dashboard's Chronic absenteeism panel then spins forever and its threshold label shows 'below %' with the number missing. Fix: seed a current academic year for Apex, or return [] from alerts when there is none."},
+      {"endpoint": "GET /api/dashboard/admin (Apex)", "issue": "Apex admin dashboard is still sparse: sections 0, attendance_today 0, trend 0, funnel 0 (Admission leads card shows 0), published/draft cards 0, no upcoming online classes, achievements to verify/approve 0. The request asked for complete demo data for every module for Apex."},
+      {"endpoint": "DELETE /api/health/{sid}/allergies/{aid}", "issue": "A parent may only delete an allergy where reported_by == p.name, i.e. matched by display name, not user id. Two guardians with the same name could delete each other's entries. Store and compare reported_by_user_id."},
+      {"endpoint": "POST /api/health/{sid}/visits", "issue": "asyncio.create_task(_email_parent(...)) keeps no reference to the task, so it can be garbage-collected mid-run (documented Python pitfall). Keep a reference in a set."},
+      {"endpoint": "health routes general", "issue": "There are no delete/edit endpoints for visits, check-ups, vaccinations or medicines, so a mistaken entry can't be corrected. mark_vaccine_given writes no audit log."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Admin Dashboard (Apex)", "issue": "Chronic absenteeism panel shows an endless spinner and 'below %' because the API returns 400. The error state is not handled.", "selector": "main (Chronic absenteeism panel)", "priority": "MEDIUM"},
+      {"component": "Director's Desk page and dashboard panel (Chitkara/Apex)", "issue": "Sidebar says \"Director's Desk\", but /app/principal-desk still shows the header 'Principal's desk', and the admin dashboard panel title is also \"Principal's desk\".", "selector": "/app/principal-desk PageHeader", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "HealthAlert banner (FamilyDashboard)", "issues": ["The banner counts visits from the last 3 days but the text says '(+N more this week)'."]},
+      {"screen": "HealthRecords growth chart", "issues": ["X-axis label is YYYY-MM only, so several check-ups in the same month show duplicate ticks (e.g. 2026-11 three times).", "Seed growth data is unrealistic for some students, e.g. Tanmay Thakur 170 cm (15 Jul 2026) to 182.4 cm (16 Sep 2026), +12 cm in 2 months."]},
+      {"screen": "HealthRecords / Health.jsx", "issues": ["today() uses new Date().toISOString(), which is the UTC date, while nowTime() uses local time. Between 00:00 and 05:30 IST the default visit date is yesterday, and the 'Today's visits' filter and 'today' wording in the banner are wrong for Indian users."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter12_health_demo_data.py", "/app/test_reports/pytest/iter12.xml"],
+  "action_items": [
+    "Seed a current academic year for Apex (or make /api/attendance/alerts return [] when there is none) and handle the error state in the dashboard panel, so it doesn't spin forever with 'below %'.",
+    "Fill in more Apex admin dashboard demo data (admission leads, achievements awaiting action, upcoming online classes, attendance trend), or hide school-only panels for coaching tenants.",
+    "Use the Director label on the /app/principal-desk page header and the admin dashboard panel for Institute ERP tenants.",
+    "Use local dates (not toISOString) for default dates and 'today' comparisons in HealthRecords.jsx and Health.jsx.",
+    "Compare parent allergy ownership by user_id, not name. Keep a reference to the background email task.",
+    "Optional: edit/delete endpoints for health entries; audit log for mark-given; '+N more this week' wording; realistic growth seed values."
+  ],
+  "critical_code_review_comments": [
+    "health.py: delete_allergy checks ownership with reported_by == p.name (name-based). Add reported_by_user_id.",
+    "health.py: asyncio.create_task result is discarded, so the task can be GC'd. Store it in a module-level set.",
+    "health.py / core.today_str use date.today() (server UTC). The frontend uses the UTC date for the default date but local time for the default time, which is inconsistent for IST.",
+    "HealthAlert calls /health/{sid}/profile separately from HealthRecords on the same page (duplicate fetch, and an extra 'health.view' audit log on every dashboard load)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter12_health_demo_data.py"],
+  "success_rate": {"backend": "100% (82/82)", "frontend": "~92% (all requested health/login/parent/teacher flows pass; Apex admin dashboard panel broken, label leftovers)"},
+  "test_credentials": "From /app/memory/test_credentials.md; all demo accounts use Demo@1234.",
+  "seed_data_creation": "Test-created TEST_ health records on Myra Mehta (Greenfield) were removed afterwards by their ids: 3 visits, 3 check-ups plus 3 growth points, 3 vaccines, 2 medicines, 8 allergies and 16 notifications. No seeded data was changed; the seeded 'Strawberries' Unverified allergy was left as it was. Note: the regression test creates visits, check-ups, vaccines and medicines that have no delete API, so each run leaves TEST_ rows on Myra.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Student ids change when the seed re-runs, so look them up via /api/dashboard/family (Myra = parent@greenfield child named 'Myra...'). teacher@greenfield gets 403 for its own section's students and 404 for others. /api/staff/attendance needs ?date=, /api/certificates needs ?student_id=. Apex tenant has no current academic year. The pytest.ini runs with xdist (-n); the suite passes with it.",
+  "rca of the issue": "Apex chronic absenteeism: routes/attendance.py alerts() calls current_ay(), which raises 400 when no academic_years doc has is_current=True. seed_complete.py doesn't create one for coaching tenant t_apex, and the dashboard panel doesn't handle a failed request (no error state), so the spinner keeps going and the threshold value stays empty."
+}

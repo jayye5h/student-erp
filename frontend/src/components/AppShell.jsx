@@ -58,6 +58,7 @@ function buildNav(user) {
     items.push({ to: "/app/syllabus", label: "Syllabus", icon: BookOpen, id: "syllabus" });
     items.push({ to: "/app/homework", label: "Homework", icon: BookOpenCheck, id: "homework" });
     items.push({ to: "/app/diary", label: "Student Diary", icon: NotebookPen, id: "diary" });
+    if (!coach) items.push({ to: "/app/report-cards", label: "Report Cards", icon: FileText, id: "report-cards" });
   }
   if (r.size) items.push({ to: "/app/circulars", label: "Circulars", icon: Newspaper, id: "circulars" });
   if (!coach) {

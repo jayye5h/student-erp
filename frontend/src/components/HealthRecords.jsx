@@ -14,7 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 const SEV = { Severe: "bg-rose-100 text-rose-700 border-rose-200", Moderate: "bg-amber-100 text-amber-800 border-amber-200", Mild: "bg-emerald-50 text-emerald-700 border-emerald-200" };
 const OUT = { "Returned to class": "text-emerald-700 bg-emerald-50", "Rested & returned": "text-sky-700 bg-sky-50", "Sent home": "text-amber-800 bg-amber-50",
   "Picked up by parent": "text-amber-800 bg-amber-50", "Referred to hospital": "text-rose-700 bg-rose-50" };
-const today = () => new Date().toISOString().slice(0, 10);
+export const localDate = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const today = () => localDate();
 const nowTime = () => new Date().toTimeString().slice(0, 5);
 
 function Pick({ value, onChange, items, testid }) {
@@ -125,10 +126,15 @@ export default function HealthRecords({ sid, className = "" }) {
   const o = data.options;
   const post = (path, body, msg) => async (f) => { await api.post(`/health/${sid}/${path}`, body(f)); toast.success(msg); mutate(); };
   const latest = data.checkups[0];
-  const growth = data.growth.map((g) => ({ ...g, label: g.date.slice(0, 7) }));
+  const growth = data.growth.map((g) => ({ ...g, label: new Date(g.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" }) }));
   const dueVax = data.vaccinations.filter((v) => v.status !== "Given");
   const verify = async (a) => { try { await api.post(`/health/${sid}/allergies/${a.id}/verify`); toast.success("Allergy verified"); mutate(); } catch (e) { toast.error(errMsg(e)); } };
   const remove = async (a) => { try { await api.delete(`/health/${sid}/allergies/${a.id}`); toast.success("Allergy removed"); mutate(); } catch (e) { toast.error(errMsg(e)); } };
+  const removeEntry = async (kind, id) => {
+    if (!window.confirm("Remove this entry? It stays in the audit log.")) return;
+    try { await api.delete(`/health/${sid}/${kind}/${id}`); toast.success("Entry removed"); mutate(); } catch (e) { toast.error(errMsg(e)); }
+  };
+  const Del = ({ kind, id }) => data.can_edit ? <td className="pl-1"><button data-testid={`health-remove-${kind}-${id}`} onClick={() => removeEntry(kind, id)} className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Remove"><Trash2 className="h-3 w-3" /></button></td> : null;
   const vaxGiven = async (v) => { try { await api.post(`/health/${sid}/vaccinations/${v.id}/given`); toast.success("Marked as given"); mutate(); } catch (e) { toast.error(errMsg(e)); } };
 
   const allergyForm = (
@@ -214,25 +220,25 @@ export default function HealthRecords({ sid, className = "" }) {
       )}
 
       {tab === "visits" && (data.visits.length === 0 ? <Empty text="No sick-room visits" /> : (
-        <Table testid="health-visits-table" head={["Date", "Time", "Complaint", "Temp", "Care given", "Outcome", "Nurse"]}
+        <Table testid="health-visits-table" head={["Date", "Time", "Complaint", "Temp", "Care given", "Outcome", "Nurse", ...(data.can_edit ? [""] : [])]}
           rows={data.visits.map((v) => (
             <tr key={v.id} className="border-b border-indigo-50 align-top" data-testid={`visit-${v.id}`}>
               <td className="py-2 pr-3 whitespace-nowrap">{fmtDate(v.date)}</td><td className="pr-3 whitespace-nowrap">{v.time_in}{v.time_out && `–${v.time_out}`}</td>
               <td className="pr-3 font-medium">{v.complaint}</td><td className="pr-3">{v.temperature_f ? `${v.temperature_f}°F` : "—"}</td>
               <td className="pr-3 text-slate-600">{v.treatment || "—"}</td>
-              <td className="pr-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${OUT[v.outcome]}`}>{v.outcome}</span></td><td className="text-slate-500">{v.recorded_by}</td>
+              <td className="pr-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${OUT[v.outcome]}`}>{v.outcome}</span></td><td className="text-slate-500">{v.recorded_by}</td><Del kind="visits" id={v.id} />
             </tr>))} />
       ))}
 
       {tab === "checkups" && (data.checkups.length === 0 ? <Empty text="No check-ups recorded" /> : (
-        <Table testid="health-checkups-table" head={["Date", "Type", "Ht / Wt / BMI", "Vision L/R", "Dental", "Hearing", "BP", "Findings", "Doctor"]}
+        <Table testid="health-checkups-table" head={["Date", "Type", "Ht / Wt / BMI", "Vision L/R", "Dental", "Hearing", "BP", "Findings", "Doctor", ...(data.can_edit ? [""] : [])]}
           rows={data.checkups.map((c) => (
             <tr key={c.id} className="border-b border-indigo-50 align-top">
               <td className="py-2 pr-3 whitespace-nowrap">{fmtDate(c.date)}</td><td className="pr-3 font-medium">{c.type}</td>
               <td className="pr-3 whitespace-nowrap">{c.height_cm ? `${c.height_cm} / ${c.weight_kg} / ${c.bmi}` : "—"}</td>
               <td className="pr-3">{c.vision_left || c.vision_right ? `${c.vision_left || "—"} / ${c.vision_right || "—"}` : "—"}</td><td className="pr-3">{c.dental || "—"}</td>
               <td className="pr-3">{c.hearing || "—"}</td><td className="pr-3">{c.bp || "—"}</td>
-              <td className="pr-3 text-slate-600">{c.findings || "—"}{c.recommendations && <div className="text-indigo-700">→ {c.recommendations}</div>}</td><td className="text-slate-500">{c.doctor || c.recorded_by}</td>
+              <td className="pr-3 text-slate-600">{c.findings || "—"}{c.recommendations && <div className="text-indigo-700">→ {c.recommendations}</div>}</td><td className="text-slate-500">{c.doctor || c.recorded_by}</td><Del kind="checkups" id={c.id} />
             </tr>))} />
       ))}
 
@@ -264,16 +270,16 @@ export default function HealthRecords({ sid, className = "" }) {
               <td className="py-2 pr-3 font-medium">{v.vaccine}</td><td className="pr-3">{v.dose || "—"}</td>
               <td className="pr-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${v.status === "Given" ? "bg-emerald-50 text-emerald-700" : v.status === "Overdue" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"}`}>{v.status}</span></td>
               <td className="pr-3">{fmtDate(v.date_given)}</td><td className="pr-3">{v.due_date ? fmtDate(v.due_date) : "—"}</td><td className="pr-3 text-slate-500">{v.given_at || "—"}</td>
-              <td>{data.can_edit && v.status !== "Given" && <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" data-testid={`vaccine-given-${v.id}`} onClick={() => vaxGiven(v)}>Mark given</Button>}</td>
+              <td className="whitespace-nowrap">{data.can_edit && <button data-testid={`health-remove-vaccinations-${v.id}`} onClick={() => removeEntry("vaccinations", v.id)} className="mr-1 rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Remove"><Trash2 className="h-3 w-3" /></button>}{data.can_edit && v.status !== "Given" && <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" data-testid={`vaccine-given-${v.id}`} onClick={() => vaxGiven(v)}>Mark given</Button>}</td>
             </tr>))} />
       ))}
 
       {tab === "medicines" && (data.medicines.length === 0 ? <Empty text="No medicines given at school" /> : (
-        <Table testid="health-medicines-table" head={["Date", "Time", "Medicine", "Dose", "Reason", "Parent consent", "Given by"]}
+        <Table testid="health-medicines-table" head={["Date", "Time", "Medicine", "Dose", "Reason", "Parent consent", "Given by", ...(data.can_edit ? [""] : [])]}
           rows={data.medicines.map((m) => (
             <tr key={m.id} className="border-b border-indigo-50">
               <td className="py-2 pr-3 whitespace-nowrap">{fmtDate(m.date)}</td><td className="pr-3">{m.time}</td><td className="pr-3 font-medium">{m.medicine}</td>
-              <td className="pr-3">{m.dose}</td><td className="pr-3 text-slate-600">{m.reason || "—"}</td><td className="pr-3">{m.parent_consent}</td><td className="text-slate-500">{m.given_by}</td>
+              <td className="pr-3">{m.dose}</td><td className="pr-3 text-slate-600">{m.reason || "—"}</td><td className="pr-3">{m.parent_consent}</td><td className="text-slate-500">{m.given_by}</td><Del kind="medicines" id={m.id} />
             </tr>))} />
       ))}
 
@@ -316,7 +322,7 @@ export default function HealthRecords({ sid, className = "" }) {
 export function HealthAlert({ sid }) {
   const { data } = useApi(sid ? `/health/${sid}/profile` : null);
   if (!data) return null;
-  const since = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
+  const since = localDate(new Date(Date.now() - 3 * 864e5));
   const recent = data.visits.filter((v) => v.date >= since);
   if (!recent.length) return null;
   const v = recent[0];
@@ -324,8 +330,8 @@ export function HealthAlert({ sid }) {
   return (
     <div data-testid="health-alert" className={`mb-5 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm ${serious ? "border-rose-200 bg-rose-50 text-rose-800" : "border-sky-200 bg-sky-50 text-sky-900"}`}>
       <HeartPulse className="mt-0.5 h-4 w-4 shrink-0" />
-      <div><b>Health room visit {v.date === new Date().toISOString().slice(0, 10) ? "today" : `on ${fmtDate(v.date)}`}</b> at {v.time_in} — {v.complaint}. Outcome: <b>{v.outcome}</b>{v.treatment && `. Care given: ${v.treatment}`}.
-        {recent.length > 1 && <span className="ml-1 text-xs">(+{recent.length - 1} more this week)</span>}</div>
+      <div><b>Health room visit {v.date === localDate() ? "today" : `on ${fmtDate(v.date)}`}</b> at {v.time_in} — {v.complaint}. Outcome: <b>{v.outcome}</b>{v.treatment && `. Care given: ${v.treatment}`}.
+        {recent.length > 1 && <span className="ml-1 text-xs">(+{recent.length - 1} more in the last 3 days)</span>}</div>
     </div>
   );
 }
