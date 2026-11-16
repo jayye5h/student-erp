@@ -4,6 +4,7 @@ import {
   LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText,
   Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers, LifeBuoy,
   CalendarClock, BookOpen, UserCheck, ImagePlus, BookOpenCheck, NotebookPen, Newspaper,
+  FileSignature, BookMarked, Bus, LifeBuoy as LifeBuoyIcon,
 } from "lucide-react";
 import { useAuth, OFFICE } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
@@ -58,6 +59,13 @@ function buildNav(user) {
     items.push({ to: "/app/diary", label: "Student Diary", icon: NotebookPen, id: "diary" });
   }
   if (r.size) items.push({ to: "/app/circulars", label: "Circulars", icon: Newspaper, id: "circulars" });
+  if (!coach) {
+    if (has("institution_admin", "principal", "librarian", "parent", "student") || has(...OFFICE)) items.push({ to: "/app/library", label: "Library", icon: BookMarked, id: "library" });
+    if (has("institution_admin", "principal", "transport_coordinator", "parent", "student") || has(...OFFICE)) items.push({ to: "/app/transport", label: "Transport", icon: Bus, id: "transport" });
+  }
+  if (r.size) items.push({ to: "/app/forms", label: "Documents & Forms", icon: FileSignature, id: "forms" });
+  if (r.size) items.push({ to: "/app/helpdesk", label: "Helpdesk", icon: LifeBuoyIcon, id: "helpdesk" });
+  if (r.size) items.push({ to: "/app/account", label: "Account & Security", icon: UserCheck, id: "account" });
   const nonStaff = ["parent", "student", "alumni"];
   if (!coach && (user.roles || []).some((x) => !nonStaff.includes(x))) {
     items.push({ to: "/app/staff-attendance", label: "Staff Attendance", icon: UserCheck, id: "staff-attendance" });

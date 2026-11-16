@@ -34,6 +34,11 @@ import { AchievementsPage, OnlineClassesPage, PrincipalDeskPage } from "@/pages/
 import Homework from "@/pages/Homework";
 import Diary from "@/pages/Diary";
 import Circulars from "@/pages/Circulars";
+import Forms from "@/pages/Forms";
+import Library from "@/pages/Library";
+import Transport from "@/pages/Transport";
+import Helpdesk from "@/pages/Helpdesk";
+import Account from "@/pages/Account";
 import { Loader } from "@/components/common";
 
 function Protected({ children }) {
@@ -80,6 +85,11 @@ function AppRouter() {
         <Route path="homework" element={<Homework />} />
         <Route path="diary" element={<Diary />} />
         <Route path="circulars" element={<Circulars />} />
+        <Route path="forms" element={<Forms />} />
+        <Route path="library" element={<Library />} />
+        <Route path="transport" element={<Transport />} />
+        <Route path="helpdesk" element={<Helpdesk />} />
+        <Route path="account" element={<Account />} />
         <Route path="online-classes" element={<OnlineClassesPage />} />
         <Route path="principal-desk" element={<PrincipalDeskPage />} />
       </Route>

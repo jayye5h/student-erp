@@ -49,13 +49,17 @@ def verify_password(p: str, h: str) -> bool:
         return False
 
 
-def create_access_token(user_id, email):
+def create_access_token(user_id, email, sid=None):
     payload = {"sub": user_id, "email": email, "exp": now() + timedelta(minutes=15), "type": "access"}
+    if sid:
+        payload["sid"] = sid
     return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm=JWT_ALG)
 
 
-def create_refresh_token(user_id):
+def create_refresh_token(user_id, sid=None):
     payload = {"sub": user_id, "exp": now() + timedelta(days=7), "type": "refresh"}
+    if sid:
+        payload["sid"] = sid
     return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm=JWT_ALG)
 
 
@@ -77,11 +81,13 @@ PERMS = {
                           "attendance:mark", "attendance:read", "leave:approve", "exams:manage", "marks:enter",
                           "reportcards:manage", "reportcards:view", "logs:read", "ai:query", "dashboard:admin",
                           "timetable:manage", "timetable:view", "health:manage", "messages:publish", "data:export",
-                          "homework:manage", "diary:manage", "circulars:manage"},
+                          "homework:manage", "diary:manage", "circulars:manage",
+                          "forms:manage", "library:manage", "transport:manage", "helpdesk:manage"},
     "principal": {"admissions:manage", "students:manage", "students:read", "attendance:mark", "attendance:read",
                   "leave:approve", "exams:manage", "marks:enter", "reportcards:manage", "reportcards:view",
                   "logs:read", "ai:query", "dashboard:admin", "timetable:manage", "timetable:view", "health:manage", "messages:publish",
-                  "homework:manage", "diary:manage", "circulars:manage"},
+                  "homework:manage", "diary:manage", "circulars:manage",
+                  "forms:manage", "library:manage", "transport:manage", "helpdesk:manage"},
     "health_officer": {"students:read", "health:manage", "timetable:view", "attendance:read"},
     "admission_staff": {"admissions:manage", "students:read", "dashboard:admin", "timetable:view"},
     "teacher": {"students:read", "attendance:mark", "attendance:read", "leave:approve", "marks:enter",
@@ -91,15 +97,15 @@ PERMS = {
     "student": {"students:read", "attendance:read", "reportcards:view", "dashboard:student", "timetable:view"},
     "campus_admin": {"admissions:manage", "students:manage", "students:read", "attendance:mark", "attendance:read", "leave:approve",
                      "reportcards:view", "logs:read", "dashboard:admin", "timetable:view", "messages:publish",
-                     "homework:manage", "diary:manage", "circulars:manage"},
+                     "homework:manage", "diary:manage", "circulars:manage", "forms:manage", "helpdesk:manage"},
     "vice_principal": {"students:read", "attendance:read", "leave:approve", "exams:manage", "marks:enter", "reportcards:manage",
                        "reportcards:view", "dashboard:admin", "timetable:manage", "timetable:view",
-                       "homework:manage", "diary:manage", "circulars:manage"},
+                       "homework:manage", "diary:manage", "circulars:manage", "forms:manage"},
     "department_head": {"students:read", "attendance:read", "marks:enter", "reportcards:view", "timetable:view", "dashboard:staff"},
     "accounts_staff": STAFF_READ,
     "sports_coordinator": STAFF_READ | {"activities:manage"},
-    "librarian": STAFF_READ,
-    "transport_coordinator": STAFF_READ,
+    "librarian": STAFF_READ | {"library:manage"},
+    "transport_coordinator": STAFF_READ | {"transport:manage"},
     "hostel_warden": STAFF_READ | {"attendance:read"},
     "hr_staff": {"dashboard:staff", "timetable:view", "staff:read"},
     "counsellor": STAFF_READ | {"counselling:manage"},
@@ -172,10 +178,28 @@ async def _user_from_request(request: Request):
     return None
 
 
+async def _session_active(request: Request) -> bool:
+    """True unless the presented access token belongs to a revoked login session."""
+    token = request.cookies.get("access_token")
+    if not token:
+        h = request.headers.get("Authorization", "")
+        if h.startswith("Bearer "):
+            token = h[7:]
+    if not token:
+        return True  # Google session_token path
+    p = decode_token(token, "access")
+    if not p or not p.get("sid"):
+        return True  # legacy tokens without a session id
+    s = await db.login_sessions.find_one({"id": p["sid"]}, {"_id": 0, "revoked": 1})
+    return bool(s) and not s.get("revoked")
+
+
 async def current_principal(request: Request) -> Principal:
     uid = await _user_from_request(request)
     if not uid:
         raise HTTPException(401, "Not authenticated")
+    if not await _session_active(request):
+        raise HTTPException(401, "This session was signed out")
     u = await db.users.find_one({"user_id": uid}, USER_PROJ)
     if not u or u.get("active") is False:
         raise HTTPException(401, "Account not active")

@@ -8,7 +8,8 @@ from routes.attendance import attendance_stats
 
 router = APIRouter(prefix="/students", tags=["students"])
 EDITABLE = ["name", "dob", "gender", "blood_group", "mother_tongue", "nationality", "address", "parent_name",
-            "parent_mobile", "parent_email", "emergency_contact", "medical", "house", "status", "apaar_id"]
+            "parent_mobile", "parent_email", "emergency_contact", "medical", "house", "status", "apaar_id",
+            "authorised_pickup"]
 
 
 class PrevRecordIn(BaseModel):

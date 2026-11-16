@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, CheckCircle2, Circle, Printer, Plus, ShieldCheck, History } from "lucide-react";
-import { useApi, api, errMsg } from "@/lib/api";
+import { ArrowLeft, CheckCircle2, Circle, Printer, Plus, ShieldCheck, History, Trash2 } from "lucide-react";
+import { useApi, api, errMsg, assetUrl } from "@/lib/api";
 import { HealthPanel, ActivitiesPanel } from "@/components/StudentExtras";
 import { CertificatesPanel, ConsentPanel } from "@/components/Certificates";
+import { TransportStudentCard } from "@/pages/Transport";
 import { useNavigate } from "react-router-dom";
 
 function PeriodSummary({ sid }) {
@@ -100,6 +101,61 @@ function Personal({ s, canManage, reload }) {
         <div><div className="text-xs text-slate-500">APAAR ID</div><div className="font-mono-ui font-medium" data-testid="student-apaar">{s.apaar_id || "—"} {canManage && <button onClick={editApaar} className="ml-1 text-xs font-semibold text-indigo-600" data-testid="edit-apaar-btn">Edit</button>}</div></div>
       </div>
       {"medical" in s && <div className="mt-5 rounded-xl border border-rose-100 bg-rose-50/50 p-4 text-sm" data-testid="student-medical"><div className="flex items-center gap-1 text-xs font-semibold text-rose-700"><ShieldCheck className="h-3 w-3" /> Medical (restricted — admin/principal only)</div>{s.medical || "No known conditions"}</div>}
+      <PickupPersons s={s} canManage={canManage} reload={reload} />
+    </Panel>
+  );
+}
+
+function PickupPersons({ s, canManage, reload }) {
+  const list = s.authorised_pickup || [];
+  const add = async () => {
+    const v = window.prompt("Authorised pickup person — enter as  Name | Relation | Phone");
+    if (!v) return;
+    const [name, relation, phone] = v.split("|").map((x) => (x || "").trim());
+    if (!name) return toast.error("Name is required");
+    try { await api.patch(`/students/${s.id}`, { authorised_pickup: [...list, { name, relation: relation || "", phone: phone || "" }] }); toast.success("Pickup person added"); reload(); }
+    catch (e) { toast.error(errMsg(e)); }
+  };
+  const remove = async (i) => { try { await api.patch(`/students/${s.id}`, { authorised_pickup: list.filter((_, j) => j !== i) }); reload(); } catch (e) { toast.error(errMsg(e)); } };
+  return (
+    <div className="mt-5" data-testid="pickup-persons">
+      <div className="mb-2 flex items-center justify-between"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Authorised pickup persons</div>{canManage && <button onClick={add} data-testid="add-pickup-btn" className="text-xs font-semibold text-indigo-600">+ Add</button>}</div>
+      {list.length === 0 ? <div className="text-sm text-slate-400">None listed</div> : (
+        <div className="grid gap-2 sm:grid-cols-2">{list.map((pk, i) => (
+          <div key={i} className="flex items-center justify-between rounded-lg border border-indigo-100 px-3 py-2 text-sm" data-testid={`pickup-${i}`}>
+            <span><b>{pk.name}</b> <span className="text-xs text-slate-400">{[pk.relation, pk.phone].filter(Boolean).join(" · ")}</span></span>
+            {canManage && <button onClick={() => remove(i)} data-testid={`pickup-del-${i}`} className="text-slate-400 hover:text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>}
+          </div>))}</div>
+      )}
+    </div>
+  );
+}
+
+function DocumentsTab({ sid }) {
+  const { data } = useApi("/forms/requests");
+  if (!data) return <Loader />;
+  const rows = data.requests.filter((r) => r.student_id === sid);
+  return (
+    <Panel title="Document & certificate requests" testid="profile-documents">
+      {rows.length === 0 ? <Empty text="No requests" /> : rows.map((r) => (
+        <div key={r.id} className="flex items-center justify-between border-b border-indigo-50 py-2 text-sm last:border-0" data-testid={`doc-${r.id}`}>
+          <span><b>{r.type}</b> <span className="text-xs text-slate-400">{fmtDate(r.created_at)}</span>{r.document_url && <a href={assetUrl(r.document_url)} target="_blank" rel="noreferrer" className="ml-2 text-xs font-semibold text-indigo-600">View document</a>}</span>
+          <StatusPill status={r.status} />
+        </div>
+      ))}
+    </Panel>
+  );
+}
+
+function LibraryTab({ sid }) {
+  const { data } = useApi(`/library/loans?student_id=${sid}`);
+  if (!data) return <Loader />;
+  return (
+    <Panel title="Library — borrowing history" testid="profile-library">
+      {data.length === 0 ? <Empty text="No library activity" /> : (
+        <table className="w-full text-sm"><thead><tr className="text-left text-xs text-slate-500"><th className="py-1">Book</th><th>Issued</th><th>Due</th><th>Status</th><th>Fine</th></tr></thead>
+          <tbody>{data.map((l) => <tr key={l.id} className="border-t border-indigo-50"><td className="py-2 font-medium">{l.book_title}</td><td>{l.issued_on}</td><td>{l.due_date}</td><td><StatusPill status={l.status} /></td><td>{l.fine ? `₹${l.fine}` : "—"}</td></tr>)}</tbody></table>
+      )}
     </Panel>
   );
 }
@@ -237,7 +293,7 @@ export default function StudentProfile() {
       </div>
       <Tabs defaultValue="overview">
         <TabsList className="mb-6 flex h-auto flex-wrap justify-start bg-white p-1">
-          {[["overview", "Overview"], ["personal", "Personal & family"], ["academic", "Academic history"], ["previous", "Previous school"], ["health", "Health & activities"], ["certificates", "Certificates"], ["comms", "Communication"]].map(([v, l]) => (
+          {[["overview", "Overview"], ["personal", "Personal & family"], ["academic", "Academic history"], ["previous", "Previous school"], ["health", "Health & activities"], ["documents", "Documents"], ["library", "Library"], ["transport", "Transport"], ["certificates", "Certificates"], ["comms", "Communication"]].map(([v, l]) => (
             <TabsTrigger key={v} value={v} data-testid={`profile-tab-${v}`} className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white">{l}</TabsTrigger>
           ))}
         </TabsList>
@@ -246,6 +302,9 @@ export default function StudentProfile() {
         <TabsContent value="academic"><Academic s={s} /></TabsContent>
         <TabsContent value="previous"><Previous s={s} canManage={canManage} reload={mutate} /></TabsContent>
         <TabsContent value="health" className="grid gap-6 lg:grid-cols-2"><HealthPanel sid={s.id} /><PeriodSummary sid={s.id} /><div className="lg:col-span-2"><ActivitiesPanel sid={s.id} canRecord={canManage || has("teacher")} /></div></TabsContent>
+        <TabsContent value="documents"><DocumentsTab sid={s.id} /></TabsContent>
+        <TabsContent value="library"><LibraryTab sid={s.id} /></TabsContent>
+        <TabsContent value="transport"><Panel title="Transport" testid="profile-transport"><TransportStudentCard sid={s.id} /></Panel></TabsContent>
         <TabsContent value="certificates"><CertificatesPanel sid={s.id} canIssue={canManage || has("campus_admin")} /></TabsContent>
         <TabsContent value="comms" className="grid gap-6 lg:grid-cols-3"><div className="lg:col-span-2"><Comms s={s} /></div>{(canManage || has("campus_admin")) && <ConsentPanel sid={s.id} />}</TabsContent>
       </Tabs>
