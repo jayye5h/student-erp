@@ -101,3 +101,52 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+user_problem_statement: "1) Health module: check-ups, allergies, sick-room visits, vaccinations, medicines given at school, height/weight/BMI chart; nurse/admin/principal record; parents view + report allergies (Unverified until nurse verifies); sick-room visit alerts parent in-app + SMS + email. 2) Complete demo data across all modules for Greenfield (school), Apex (coaching) and new Chitkara University (college). Login page: choose School / College / Coaching; School shows 'School ERP', college/coaching show 'Institute ERP' throughout."
+
+backend:
+  - task: "Health module API (routes/health.py)"
+    implemented: true
+    working: true
+    file: "backend/routes/health.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: true
+          agent: "main"
+          comment: "GET /health/{sid}/profile; POST allergies (parent→Unverified), verify, DELETE (soft); POST checkups (adds growth record), visits (notify in_app+sms, email via Emergent Resend; demo/example addresses skipped), vaccinations (+ /given), medicines (No consent → 400); GET /health-room/overview (staff)."
+  - task: "Complete demo data (scripts/seed_complete.py, runs in background at startup)"
+    implemented: true
+    working: true
+    file: "backend/scripts/seed_complete.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: true
+          agent: "main"
+          comment: "Chitkara University tenant (40 students, UGC grading), datesheets, syllabus, online classes, substitutions, staff attendance/leave, period attendance, chronic absentees, health data, family extras (leaves all states, homework, diary, library, transport, forms, certificates, achievements), Apex coaching top-up."
+
+frontend:
+  - task: "Health Room page + HealthRecords component + parent dashboard health alert"
+    implemented: true
+    working: true
+    file: "frontend/src/pages/Health.jsx, frontend/src/components/HealthRecords.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: true
+          agent: "main"
+          comment: "Screenshot verified health room for Chitkara admin."
+  - task: "Login institution-type selector, School ERP / Institute ERP label"
+    implemented: true
+    working: true
+    file: "frontend/src/pages/Login.jsx, frontend/src/lib/erpKind.js, components/Brand.jsx, components/AppShell.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: true
+          agent: "main"
+          comment: "Screenshot verified."

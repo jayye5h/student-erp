@@ -48,8 +48,8 @@ TICKETS = [
 ]
 
 
-async def main():
-    t = await db.tenants.find_one({"id": TID}, {"_id": 0})
+async def main(tid=TID):
+    t = await db.tenants.find_one({"id": tid}, {"_id": 0})
     if not t:
         print("Greenfield tenant not found")
         return
@@ -57,7 +57,7 @@ async def main():
         print("Phase 2 demo data already present; skipping")
         return
 
-    students = await db.students.find({"tenant_id": TID, "status": "Active"}, {"_id": 0}).to_list(1000)
+    students = await db.students.find({"tenant_id": tid, "status": "Active"}, {"_id": 0}).to_list(1000)
     if not students:
         print("No students; skipping")
         return
@@ -65,7 +65,7 @@ async def main():
     # Library books
     books = []
     for title, author, isbn, cat, copies in BOOKS:
-        books.append({"id": new_id(), "tenant_id": TID, "created_at": iso(datetime.utcnow()), "title": title,
+        books.append({"id": new_id(), "tenant_id": tid, "created_at": iso(datetime.utcnow()), "title": title,
                       "author": author, "isbn": isbn, "category": cat, "copies": copies, "available": copies})
     # Loans from some books to some students
     loans = []
@@ -83,7 +83,7 @@ async def main():
             fine = 0
         else:
             fine = max(0, (today - due).days) * 2
-        loans.append({"id": new_id(), "tenant_id": TID, "created_at": iso(datetime.utcnow() - timedelta(days=rnd.randint(0, 20))),
+        loans.append({"id": new_id(), "tenant_id": tid, "created_at": iso(datetime.utcnow() - timedelta(days=rnd.randint(0, 20))),
                       "book_id": bk["id"], "book_title": bk["title"], "student_id": st["id"], "student_name": st["name"],
                       "section_id": (st.get("current") or {}).get("section_id"), "issued_on": issued.isoformat(),
                       "due_date": due.isoformat(), "status": "Returned" if returned else "Issued",
@@ -91,7 +91,7 @@ async def main():
     # Book requests
     lib_reqs = []
     for st in rnd.sample(students, k=min(4, len(students))):
-        lib_reqs.append({"id": new_id(), "tenant_id": TID, "created_at": iso(datetime.utcnow()),
+        lib_reqs.append({"id": new_id(), "tenant_id": tid, "created_at": iso(datetime.utcnow()),
                          "title": rnd.choice(["Percy Jackson", "The Alchemist", "Atomic Habits", "Sapiens"]),
                          "author": "", "note": "Requested by parent", "student_id": st["id"],
                          "student_name": st["name"], "status": "Open", "requested_by": st.get("parent_name") or st["name"]})
@@ -99,14 +99,14 @@ async def main():
     # Transport routes + assignments
     routes = []
     for name, veh, dn, dp, hn, hp, stops in ROUTES:
-        routes.append({"id": new_id(), "tenant_id": TID, "created_at": iso(datetime.utcnow()), "name": name,
+        routes.append({"id": new_id(), "tenant_id": tid, "created_at": iso(datetime.utcnow()), "name": name,
                        "vehicle_no": veh, "driver_name": dn, "driver_phone": dp, "helper_name": hn, "helper_phone": hp,
                        "stops": [{"name": s, "time": tm} for s, tm in stops]})
     assigns = []
     for st in rnd.sample(students, k=min(20, len(students))):
         rt = rnd.choice(routes)
         stop = rnd.choice(rt["stops"][:-1])["name"]
-        assigns.append({"id": new_id(), "tenant_id": TID, "created_at": iso(datetime.utcnow()), "student_id": st["id"],
+        assigns.append({"id": new_id(), "tenant_id": tid, "created_at": iso(datetime.utcnow()), "student_id": st["id"],
                         "student_name": st["name"], "section_id": (st.get("current") or {}).get("section_id"),
                         "route_id": rt["id"], "route_name": rt["name"], "stop": stop})
 
@@ -123,7 +123,7 @@ async def main():
             hist.append({"status": "Issued", "by": "Anita Rao", "at": iso(datetime.utcnow() - timedelta(days=1)), "note": "Collected from office"})
         if status == "Rejected":
             hist.append({"status": "Rejected", "by": "Anita Rao", "at": iso(datetime.utcnow() - timedelta(days=2)), "note": "Incomplete details"})
-        forms.append({"id": new_id(), "tenant_id": TID, "created_at": iso(datetime.utcnow() - timedelta(days=5)),
+        forms.append({"id": new_id(), "tenant_id": tid, "created_at": iso(datetime.utcnow() - timedelta(days=5)),
                       "student_id": st["id"], "student_name": st["name"], "section_id": (st.get("current") or {}).get("section_id"),
                       "type": typ, "details": f"Required for {rnd.choice(['passport', 'scholarship', 'bank account', 'visa'])} application.",
                       "attachments": [], "status": status, "requested_by": st.get("parent_name") or st["name"],
@@ -138,7 +138,7 @@ async def main():
         replies = [{"by": st.get("parent_name") or "Parent", "by_id": (st.get("parent_user_ids") or [""])[0], "staff": False, "message": msg, "at": iso(created)}]
         if status != "Open":
             replies.append({"by": "Anita Rao", "by_id": "", "staff": True, "message": "Thank you for reaching out, we're looking into this.", "at": iso(created + timedelta(hours=4))})
-        tickets.append({"id": new_id(), "tenant_id": TID, "created_at": iso(created), "subject": subj, "category": cat,
+        tickets.append({"id": new_id(), "tenant_id": tid, "created_at": iso(created), "subject": subj, "category": cat,
                         "status": status, "created_by": st.get("parent_name") or "Parent",
                         "created_by_id": (st.get("parent_user_ids") or [""])[0], "created_by_role": "parent",
                         "updated_at": iso(created + timedelta(hours=4)), "replies": replies})
@@ -157,7 +157,7 @@ async def main():
         await db.form_requests.insert_many([dict(x) for x in forms])
     if tickets:
         await db.helpdesk_tickets.insert_many([dict(x) for x in tickets])
-    await db.tenants.update_one({"id": TID}, {"$set": {"phase2_seeded": True}})
+    await db.tenants.update_one({"id": tid}, {"$set": {"phase2_seeded": True}})
     print(f"Seeded: {len(books)} books, {len(loans)} loans, {len(lib_reqs)} book-requests, {len(routes)} routes, "
           f"{len(assigns)} transport assignments, {len(forms)} form requests, {len(tickets)} tickets")
 

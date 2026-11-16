@@ -94,6 +94,8 @@ async def family_dash(p: Principal = Depends(current_principal)):
     dk = DAY_KEYS[date.today().weekday()]
     out = []
     for s in kids:
+        if not (s.get("current") or {}).get("section_id"):
+            continue  # coaching-only learners have batches, not sections
         ay = s["current"]["academic_year_id"]
         sec_id = s["current"]["section_id"]
         slots = {x["period_id"]: x for x in await r.find("timetable_slots", {"section_id": sec_id, "day": dk})}

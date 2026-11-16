@@ -1,10 +1,11 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { userKind, erpLabel } from "@/lib/erpKind";
 import {
   LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText,
   Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers, LifeBuoy,
   CalendarClock, BookOpen, UserCheck, ImagePlus, BookOpenCheck, NotebookPen, Newspaper,
-  FileSignature, BookMarked, Bus, LifeBuoy as LifeBuoyIcon,
+  FileSignature, BookMarked, Bus, LifeBuoy as LifeBuoyIcon, HeartPulse,
 } from "lucide-react";
 import { useAuth, OFFICE } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
@@ -37,7 +38,7 @@ function buildNav(user) {
   if (r.size && !coach) items.push({ to: "/app/timetable", label: "Timetable", icon: CalendarRange, id: "timetable" });
   if (r.size && !coach) items.push({ to: "/app/online-classes", label: "Online Classes", icon: Video, id: "online-classes" });
   if (r.size) items.push({ to: "/app/achievements", label: "Achievements", icon: Trophy, id: "achievements" });
-  if (r.size) items.push({ to: "/app/principal-desk", label: "Principal's Desk", icon: Megaphone, id: "principal-desk" });
+  if (r.size) items.push({ to: "/app/principal-desk", label: coach || userKind(user) !== "school" ? "Director's Desk" : "Principal's Desk", icon: Megaphone, id: "principal-desk" });
   if (has(...OFFICE)) items.push({ to: "/app/admissions", label: "Admissions", icon: UserPlus, id: "admissions" });
   if (has(...OFFICE, "teacher", "health_officer", ...STUDENT_READERS)) items.push({ to: "/app/students", label: "Students", icon: Users, id: "students" });
   if (coach) {
@@ -63,6 +64,7 @@ function buildNav(user) {
     if (has("institution_admin", "principal", "librarian", "parent", "student") || has(...OFFICE)) items.push({ to: "/app/library", label: "Library", icon: BookMarked, id: "library" });
     if (has("institution_admin", "principal", "transport_coordinator", "parent", "student") || has(...OFFICE)) items.push({ to: "/app/transport", label: "Transport", icon: Bus, id: "transport" });
   }
+  if (!coach && has("institution_admin", "principal", "health_officer", "parent", "student")) items.push({ to: "/app/health", label: has("institution_admin", "principal", "health_officer") ? "Health Room" : "Health", icon: HeartPulse, id: "health" });
   if (r.size) items.push({ to: "/app/forms", label: "Documents & Forms", icon: FileSignature, id: "forms" });
   if (r.size) items.push({ to: "/app/helpdesk", label: "Helpdesk", icon: LifeBuoyIcon, id: "helpdesk" });
   if (r.size) items.push({ to: "/app/account", label: "Account & Security", icon: UserCheck, id: "account" });
@@ -108,13 +110,16 @@ export default function AppShell() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    document.title = `${user.tenant?.name ? `${user.tenant.name} · ` : ""}${erpLabel(userKind(user))} · Biglyp`;
+  }, [user]);
   const doLogout = async () => {
     await logout();
     navigate("/login");
   };
   const side = (
     <div className="flex h-full flex-col overflow-y-auto bg-[#1e1b4b] py-4" style={user.tenant?.brand_color ? { "--brand": user.tenant.brand_color } : undefined}>
-      <div className="mb-4 px-4"><div className="inline-flex rounded-lg bg-white px-3 py-1.5"><Wordmark /></div></div>
+      <div className="mb-4 px-4"><div className="inline-flex rounded-lg bg-white px-3 py-1.5"><Wordmark label={erpLabel(userKind(user))} /></div></div>
       {user.tenant && (
         <div className="mx-3 mb-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2" data-testid="tenant-badge" style={user.tenant.brand_color ? { borderLeft: `3px solid ${user.tenant.brand_color}` } : undefined}>
           <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-indigo-300">{user.tenant.logo ? <img src={assetUrl(user.tenant.logo)} alt="" className="h-6 w-6 rounded bg-white object-contain p-0.5" data-testid="tenant-logo" /> : <Building2 className="h-3 w-3" />} Institution</div>
@@ -153,7 +158,7 @@ export default function AppShell() {
       )}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-indigo-100 bg-white/80 px-4 backdrop-blur-xl lg:hidden">
         <button data-testid="mobile-menu-btn" onClick={() => setOpen(true)} aria-label="Open menu">{open ? <X /> : <Menu />}</button>
-        <Wordmark />
+        <Wordmark label={erpLabel(userKind(user))} />
         <span className="w-6" />
       </header>
       <main className="app-main lg:pl-60">

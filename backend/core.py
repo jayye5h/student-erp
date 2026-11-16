@@ -418,8 +418,10 @@ STATE_SCALE = [(75, "Distinction", 10, "Distinction"), (60, "First Class", 8, "F
                (45, "Second Class", 6, "Second Class"), (35, "Pass", 4, "Pass"), (0, "Fail", 0, "Fail")]
 IB_SCALE = [(85, "7", 7, "Excellent"), (72, "6", 6, "Very good"), (60, "5", 5, "Good"), (50, "4", 4, "Satisfactory"),
             (40, "3", 3, "Mediocre"), (28, "2", 2, "Poor"), (0, "1", 1, "Very poor")]
-BOARDS = ["CBSE", "ICSE", "IB", "State Board", "IGCSE", "None"]
-PASS_MARK = {"CBSE": 33, "ICSE": 35, "IB": 40, "State Board": 35, "IGCSE": 40}
+BOARDS = ["CBSE", "ICSE", "IB", "State Board", "IGCSE", "UGC", "None"]
+UGC_SCALE = [(90, "O", 10, "Outstanding"), (80, "A+", 9, "Excellent"), (70, "A", 8, "Very Good"), (60, "B+", 7, "Good"),
+             (50, "B", 6, "Above Average"), (45, "C", 5, "Average"), (40, "P", 4, "Pass"), (0, "F", 0, "Fail")]
+PASS_MARK = {"CBSE": 33, "ICSE": 35, "IB": 40, "State Board": 35, "IGCSE": 40, "UGC": 40}
 
 
 def cbse_grade(pct):
@@ -437,6 +439,11 @@ def grade_for(board, pct):
             if pct >= lo:
                 return g, gp, f"Band {g} ({band})"
         return "1", 1, "Band 1 (Very poor)"
+    if b == "UGC":
+        for lo, g, gp, band in UGC_SCALE:
+            if pct >= lo:
+                return g, gp, band
+        return "F", 0, "Fail"
     if b == "ICSE":
         for lo, g, gp, band in ICSE_SCALE:
             if pct >= lo:

@@ -5,6 +5,7 @@ from core import db, new_id, now_iso, hash_password, verify_password, Principal
 
 TID = "t_greenfield"
 TID2 = "t_apex"
+_BG = set()
 FIRST_B = ["Aarav", "Vihaan", "Arjun", "Reyansh", "Kabir", "Ishaan", "Atharv", "Dhruv", "Aditya", "Rohan", "Krish", "Shaurya", "Vivaan", "Ayaan", "Om", "Parth", "Yash", "Neel", "Siddharth", "Kunal"]
 FIRST_G = ["Ananya", "Diya", "Saanvi", "Aadhya", "Myra", "Kiara", "Ira", "Anika", "Navya", "Riya", "Sara", "Tara", "Meher", "Avni", "Pari", "Ishita", "Kavya", "Nisha", "Pooja", "Zara"]
 LAST = ["Sharma", "Patel", "Iyer", "Reddy", "Kulkarni", "Deshpande", "Nair", "Joshi", "Mehta", "Gupta", "Kapoor", "Menon", "Bhat", "Chopra", "Rao", "Shah", "Pillai", "Banerjee", "Malhotra", "Saxena"]
@@ -387,3 +388,13 @@ async def seed_all():
     await seed_part1()
     from scripts.enrich_demo import main as enrich_demo
     await enrich_demo()
+    import asyncio
+    import logging
+    from scripts.seed_complete import main as seed_complete
+
+    async def _complete():
+        try:
+            await seed_complete()
+        except Exception:  # demo data must never block start-up
+            logging.getLogger("biglyp").exception("Complete demo seed failed")
+    _BG.add(asyncio.get_running_loop().create_task(_complete()))

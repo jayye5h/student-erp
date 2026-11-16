@@ -208,7 +208,8 @@ async def _class_scope(r, p):
     if p.has("teacher"):
         ors.append({"section_id": {"$in": await teacher_section_ids(r, p)}})
     if p.has("parent", "student"):
-        secs = [s["current"]["section_id"] for s in await r.find("students", {"$or": [{"parent_user_ids": p.user_id}, {"user_id": p.user_id}]})]
+        secs = [(s.get("current") or {}).get("section_id") for s in await r.find("students", {"$or": [{"parent_user_ids": p.user_id}, {"user_id": p.user_id}]})]
+        secs = [x for x in secs if x]
         ors.append({"section_id": {"$in": secs}})
     return {"$or": ors} if ors else {"id": "__none__"}
 
@@ -279,8 +280,8 @@ async def _audience_filter(r, p):
     if p.has("student"):
         ors.append({"audience": "students"})
     if kids:
-        ors.append({"audience": "grade", "target_ids": {"$in": [k["current"]["grade_id"] for k in kids]}})
-        ors.append({"audience": "section", "target_ids": {"$in": [k["current"]["section_id"] for k in kids]}})
+        ors.append({"audience": "grade", "target_ids": {"$in": [(k.get("current") or {}).get("grade_id") for k in kids if (k.get("current") or {}).get("grade_id")]}})
+        ors.append({"audience": "section", "target_ids": {"$in": [(k.get("current") or {}).get("section_id") for k in kids if (k.get("current") or {}).get("section_id")]}})
     if p.has("teacher"):
         secs = await r.find("sections", {"id": {"$in": await teacher_section_ids(r, p)}})
         ors.append({"audience": "section", "target_ids": {"$in": [s["id"] for s in secs]}})

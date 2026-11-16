@@ -3,7 +3,8 @@ import { useParams, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowLeft, CheckCircle2, Circle, Printer, Plus, ShieldCheck, History, Trash2 } from "lucide-react";
 import { useApi, api, errMsg, assetUrl } from "@/lib/api";
-import { HealthPanel, ActivitiesPanel } from "@/components/StudentExtras";
+import { ActivitiesPanel } from "@/components/StudentExtras";
+import HealthRecords from "@/components/HealthRecords";
 import { CertificatesPanel, ConsentPanel } from "@/components/Certificates";
 import { TransportStudentCard } from "@/pages/Transport";
 import { useNavigate } from "react-router-dom";
@@ -301,7 +302,7 @@ export default function StudentProfile() {
         <TabsContent value="personal"><Personal s={s} canManage={canManage || has("campus_admin")} reload={mutate} /></TabsContent>
         <TabsContent value="academic"><Academic s={s} /></TabsContent>
         <TabsContent value="previous"><Previous s={s} canManage={canManage} reload={mutate} /></TabsContent>
-        <TabsContent value="health" className="grid gap-6 lg:grid-cols-2"><HealthPanel sid={s.id} /><PeriodSummary sid={s.id} /><div className="lg:col-span-2"><ActivitiesPanel sid={s.id} canRecord={canManage || has("teacher")} /></div></TabsContent>
+        <TabsContent value="health" className="grid gap-6 lg:grid-cols-2"><div className="lg:col-span-2"><HealthRecords sid={s.id} /></div><PeriodSummary sid={s.id} /><div className="lg:col-span-2"><ActivitiesPanel sid={s.id} canRecord={canManage || has("teacher")} /></div></TabsContent>
         <TabsContent value="documents"><DocumentsTab sid={s.id} /></TabsContent>
         <TabsContent value="library"><LibraryTab sid={s.id} /></TabsContent>
         <TabsContent value="transport"><Panel title="Transport" testid="profile-transport"><TransportStudentCard sid={s.id} /></Panel></TabsContent>

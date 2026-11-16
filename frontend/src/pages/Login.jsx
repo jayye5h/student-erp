@@ -1,30 +1,34 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2, ShieldCheck, Building2, Users } from "lucide-react";
+import { ArrowLeft, Loader2, ShieldCheck, Building2, Users, School, GraduationCap, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, errMsg } from "@/lib/api";
 import { useAuth, homePath } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
+import { KINDS, PRESETS as KIND_PRESETS, DEMO_PASSWORD, getKind, setKind as saveKind, kindFromType } from "@/lib/erpKind";
 
-const PRESETS = {
-  staff: { email: "admin@greenfield.demo", password: "Demo@1234" },
-  parent: { email: "parent@greenfield.demo", password: "Demo@1234" },
-  student: { email: "student@greenfield.demo", password: "Demo@1234" },
-};
+const KIND_TABS = [["school", "School", School], ["college", "College / University", GraduationCap], ["coaching", "Coaching institute", Layers]];
 
 export default function Login() {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
+  const [kind, setKindState] = useState(getKind);
   const [mode, setMode] = useState("staff");
-  const [email, setEmail] = useState(PRESETS.staff.email);
-  const [password, setPassword] = useState(PRESETS.staff.password);
-  const pick = (m) => {
+  const [email, setEmail] = useState(KIND_PRESETS[getKind()].staff);
+  const [password, setPassword] = useState(DEMO_PASSWORD);
+  const K = KINDS[kind];
+  const pick = (m, k = kind) => {
     setMode(m);
-    setEmail(PRESETS[m].email);
-    setPassword(PRESETS[m].password);
+    setEmail(KIND_PRESETS[k][m]);
+    setPassword(DEMO_PASSWORD);
     setError("");
+  };
+  const chooseKind = (k) => {
+    setKindState(k);
+    saveKind(k);
+    pick(mode, k);
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,6 +49,8 @@ export default function Login() {
     setError("");
     try {
       const { data } = await api.post("/auth/login", { email, password });
+      const real = kindFromType(data.tenant?.type);
+      if (real) saveKind(real);
       setUser(data);
       toast.success(`Welcome, ${data.name}`);
       navigate(homePath(data), { replace: true });
@@ -61,13 +67,13 @@ export default function Login() {
         <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-indigo-500/30 blur-3xl" />
         <div className="absolute -bottom-32 left-10 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl" />
         <Link to="/" className="relative z-10 flex items-center gap-2 text-sm text-indigo-200 hover:text-white" data-testid="login-back-link">
-          <ArrowLeft className="h-4 w-4" /> Back to Biglyp ERP
+          <ArrowLeft className="h-4 w-4" /> Back to Biglyp {K.label}
         </Link>
         <div className="relative z-10 max-w-md">
-          <div className="mb-6 inline-flex rounded-2xl bg-white p-3"><Wordmark size={48} /></div>
+          <div className="mb-6 inline-flex rounded-2xl bg-white p-3"><Wordmark size={48} label={K.label} /></div>
           <h2 className="text-4xl font-extrabold leading-tight">One login. <span className="italic text-indigo-300">Every</span> role.</h2>
           <p className="mt-4 text-indigo-200">
-            Admins, principals, teachers, parents and students all sign in here — Biglyp ERP takes each person straight to their own dashboard.
+            Admins, principals, teachers, parents and students all sign in here — Biglyp {K.label} takes each person straight to their own dashboard.
           </p>
         </div>
         <div className="relative z-10 flex items-center gap-2 text-xs text-indigo-300">
@@ -77,12 +83,21 @@ export default function Login() {
 
       <div className="flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm fade-up">
-          <div className="mb-8 lg:hidden"><Wordmark size={40} /></div>
-          <h1 className="text-3xl font-extrabold text-[#1e1b4b]">Sign in</h1>
-          <p className="mt-1 text-sm text-slate-500">Choose how you're signing in.</p>
+          <div className="mb-8 lg:hidden"><Wordmark size={40} label={K.label} /></div>
+          <h1 className="text-3xl font-extrabold text-[#1e1b4b]" data-testid="login-title">Sign in to {K.label}</h1>
+          <p className="mt-1 text-sm text-slate-500">Pick your institution type, then how you're signing in.</p>
+
+          <div className="mt-5 grid grid-cols-3 gap-1.5" role="radiogroup" data-testid="login-kind">
+            {KIND_TABS.map(([k, l, Icon]) => (
+              <button key={k} type="button" role="radio" aria-checked={kind === k} data-testid={`login-kind-${k}`} onClick={() => chooseKind(k)}
+                className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-[11px] font-semibold leading-tight transition-colors ${kind === k ? "border-indigo-600 bg-indigo-600 text-white shadow-sm" : "border-indigo-100 bg-white text-slate-600 hover:border-indigo-300"}`}>
+                <Icon className="h-4 w-4" /> {l}
+              </button>
+            ))}
+          </div>
 
           <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-indigo-50 p-1" role="tablist">
-            {[["staff", "School admin / staff", Building2], ["family", "Parent / Student", Users]].map(([k, l, Icon]) => {
+            {[["staff", K.staffTab, Building2], ["family", "Parent / Student", Users]].map(([k, l, Icon]) => {
               const active = k === "staff" ? mode === "staff" : mode !== "staff";
               return (
                 <button key={k} type="button" role="tab" aria-selected={active} data-testid={`login-mode-${k}`} onClick={() => pick(k === "staff" ? "staff" : "parent")}
@@ -111,7 +126,7 @@ export default function Login() {
           </div>
 
           <form onSubmit={submit} className="grid gap-4">
-            <Input data-testid="login-email-input" type="email" required placeholder="you@school.edu" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 rounded-xl" />
+            <Input data-testid="login-email-input" type="email" required placeholder={K.placeholder} value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 rounded-xl" />
             <Input data-testid="login-password-input" type="password" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 rounded-xl" />
             {error && <div data-testid="login-error" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
             <Button data-testid="login-submit-btn" disabled={busy} className="h-11 rounded-xl bg-indigo-600 font-semibold hover:bg-indigo-700">

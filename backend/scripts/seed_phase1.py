@@ -51,8 +51,8 @@ CIRCULARS = [
 ]
 
 
-async def main():
-    t = await db.tenants.find_one({"id": TID}, {"_id": 0})
+async def main(tid=TID):
+    t = await db.tenants.find_one({"id": tid}, {"_id": 0})
     if not t:
         print("Greenfield tenant not found; nothing seeded")
         return
@@ -60,13 +60,13 @@ async def main():
         print("Phase 1 demo data already present; skipping")
         return
 
-    sections = await db.sections.find({"tenant_id": TID}, {"_id": 0}).to_list(200)
-    subjects = {s["id"]: s["name"] for s in await db.subjects.find({"tenant_id": TID}, {"_id": 0}).to_list(200)}
+    sections = await db.sections.find({"tenant_id": tid}, {"_id": 0}).to_list(200)
+    subjects = {s["id"]: s["name"] for s in await db.subjects.find({"tenant_id": tid}, {"_id": 0}).to_list(200)}
     name_to_subject = {v: k for k, v in subjects.items()}
-    assignments = await db.assignments.find({"tenant_id": TID}, {"_id": 0}).to_list(500)
-    teachers = {u["user_id"]: u["name"] for u in await db.users.find({"tenant_id": TID, "roles": "teacher"}, {"_id": 0}).to_list(200)}
+    assignments = await db.assignments.find({"tenant_id": tid}, {"_id": 0}).to_list(500)
+    teachers = {u["user_id"]: u["name"] for u in await db.users.find({"tenant_id": tid, "roles": "teacher"}, {"_id": 0}).to_list(200)}
     sec_by_id = {s["id"]: s for s in sections}
-    students = await db.students.find({"tenant_id": TID, "status": "Active"}, {"_id": 0}).to_list(1000)
+    students = await db.students.find({"tenant_id": tid, "status": "Active"}, {"_id": 0}).to_list(1000)
     by_sec = {}
     for s in students:
         by_sec.setdefault((s.get("current") or {}).get("section_id"), []).append(s)
@@ -79,7 +79,8 @@ async def main():
     for a in target_secs:
         subj_name = subjects.get(a["subject_id"])
         if subj_name not in HW:
-            continue
+            HW[subj_name] = [(f"{subj_name}: problem set 1", "Solve the problem set discussed in class and submit before the due date.", 20),
+                             (f"{subj_name}: reading & notes", "Read the next chapter and prepare short notes for discussion.", None)]
         sec = sec_by_id[a["section_id"]]
         tname = teachers.get(a["teacher_id"], "Teacher")
         for i, (title, desc, mx) in enumerate(HW[subj_name]):
@@ -88,7 +89,7 @@ async def main():
             hid = new_id()
             created = datetime.utcnow() - timedelta(days=rnd.randint(1, 6))
             hw_docs.append({
-                "id": hid, "tenant_id": TID, "created_at": iso(created), "section_id": a["section_id"],
+                "id": hid, "tenant_id": tid, "created_at": iso(created), "section_id": a["section_id"],
                 "grade_id": sec["grade_id"], "subject_id": a["subject_id"], "title": title, "description": desc,
                 "due_date": dstr(due), "max_marks": mx, "attachments": [], "recurring": "None",
                 "status": status, "teacher_id": a["teacher_id"], "teacher": tname,
@@ -101,7 +102,7 @@ async def main():
                 late = due < today and rnd.random() < 0.3
                 sstatus = rnd.choice(["Submitted", "Submitted", "Evaluated"])
                 sd = {
-                    "id": new_id(), "tenant_id": TID, "created_at": iso(created + timedelta(days=1)),
+                    "id": new_id(), "tenant_id": tid, "created_at": iso(created + timedelta(days=1)),
                     "homework_id": hid, "student_id": st["id"], "student_name": st["name"],
                     "section_id": a["section_id"], "text": "Completed as instructed.", "link": "",
                     "attachments": [], "submitted_at": iso(created + timedelta(days=1)),
@@ -116,7 +117,7 @@ async def main():
             # in-app notification to students
             for st in kids:
                 notif_docs.append({
-                    "id": new_id(), "tenant_id": TID, "channel": "in_app", "event": "homework.assigned",
+                    "id": new_id(), "tenant_id": tid, "channel": "in_app", "event": "homework.assigned",
                     "to": st.get("parent_name") or "", "student_id": st["id"], "student_name": st["name"],
                     "message": f'New homework "{title}" assigned, due {dstr(due)}.', "status": "Delivered",
                     "created_at": iso(created),
@@ -135,21 +136,21 @@ async def main():
                      "at": iso(datetime.utcnow() - timedelta(hours=rnd.randint(1, 40)))}
                     for k in kids if rnd.random() < 0.4]
             diary_docs.append({
-                "id": entry_id, "tenant_id": TID, "created_at": iso(datetime.utcnow() - timedelta(days=rnd.randint(0, 5))),
+                "id": entry_id, "tenant_id": tid, "created_at": iso(datetime.utcnow() - timedelta(days=rnd.randint(0, 5))),
                 "section_id": sec["id"], "grade_id": sec["grade_id"], "date": dstr(d), "category": cat,
                 "title": title, "content": content, "subject_id": "", "teacher_id": sec["class_teacher_id"],
                 "teacher": tname, "acks": acks,
             })
 
     # Circulars (admin author) + one teacher circular
-    admin = await db.users.find_one({"tenant_id": TID, "email": "admin@greenfield.demo"}, {"_id": 0})
-    princ = await db.users.find_one({"tenant_id": TID, "email": "principal@greenfield.demo"}, {"_id": 0})
+    admin = await db.users.find_one({"tenant_id": tid, "roles": "institution_admin"}, {"_id": 0})
+    princ = await db.users.find_one({"tenant_id": tid, "roles": "principal"}, {"_id": 0})
     author = admin or princ
     circ_docs = []
     if author:
         for aud, title, content in CIRCULARS:
             circ_docs.append({
-                "id": new_id(), "tenant_id": TID, "created_at": iso(datetime.utcnow() - timedelta(days=rnd.randint(0, 10))),
+                "id": new_id(), "tenant_id": tid, "created_at": iso(datetime.utcnow() - timedelta(days=rnd.randint(0, 10))),
                 "title": title, "content": content, "from_date": "", "to_date": "", "audience": aud,
                 "target_ids": [], "attachments": [], "author": author["name"], "author_id": author["user_id"],
                 "reads": [], "published_at": iso(datetime.utcnow() - timedelta(days=rnd.randint(0, 10))),
@@ -159,7 +160,7 @@ async def main():
         sec = class_secs[0]
         tname = teachers.get(sec["class_teacher_id"], "Class Teacher")
         circ_docs.append({
-            "id": new_id(), "tenant_id": TID, "created_at": iso(datetime.utcnow() - timedelta(days=1)),
+            "id": new_id(), "tenant_id": tid, "created_at": iso(datetime.utcnow() - timedelta(days=1)),
             "title": "Class notice: bring colour pencils tomorrow",
             "content": "Please ensure your child brings a set of colour pencils for tomorrow's art-integrated activity.",
             "from_date": "", "to_date": "", "audience": "section", "target_ids": [sec["id"]], "attachments": [],
@@ -176,7 +177,7 @@ async def main():
         await db.circulars.insert_many([dict(d) for d in circ_docs])
     if notif_docs:
         await db.notifications.insert_many([dict(d) for d in notif_docs])
-    await db.tenants.update_one({"id": TID}, {"$set": {"phase1_seeded": True}})
+    await db.tenants.update_one({"id": tid}, {"$set": {"phase1_seeded": True}})
     print(f"Seeded: {len(hw_docs)} homework, {len(sub_docs)} submissions, {len(diary_docs)} diary, {len(circ_docs)} circulars, {len(notif_docs)} notifications")
 
 

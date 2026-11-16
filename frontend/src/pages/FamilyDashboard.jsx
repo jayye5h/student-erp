@@ -11,7 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TodayTimetable, SubjectPerformance, MonthlyAttendance, ProfileCard, Onboarding } from "@/components/FamilyPanels";
-import { HealthPanel, ActivitiesPanel, OnlineClassesPanel, MessagesPanel } from "@/components/StudentExtras";
+import { ActivitiesPanel, OnlineClassesPanel, MessagesPanel } from "@/components/StudentExtras";
+import HealthRecords, { HealthAlert } from "@/components/HealthRecords";
 import { BirthdaysPanel, BirthdayPopup } from "@/components/Birthdays";
 import { CertificatesPanel, ConsentPanel } from "@/components/Certificates";
 
@@ -77,7 +78,7 @@ function ChildView({ c, isParent, reload }) {
       <BirthdaysPanel sectionId={c.section_id} />
       <MessagesPanel />
       <div className="lg:col-span-2"><ActivitiesPanel sid={c.id} key={`a-${c.id}`} /></div>
-      <HealthPanel sid={c.id} key={`h-${c.id}`} />
+      <div className="lg:col-span-3"><HealthRecords sid={c.id} key={`h-${c.id}`} /></div>
       <CertificatesPanel sid={c.id} key={`c-${c.id}`} canIssue={false} />
       {isParent && <ConsentPanel sid={c.id} key={`cs-${c.id}`} />}
       <Panel title="Report cards" testid="child-report-cards">
@@ -137,6 +138,7 @@ export default function FamilyDashboard() {
             <StatCard testid="child-latest-result" label="Latest result" value={c.latest_card ? `${c.latest_card.overall?.percentage}%` : "—"} icon={FileText} tone="violet" />
             <StatCard testid="child-roll" label="Roll no." value={c.roll_no} icon={FileText} tone="sky" hint={c.admission_no} />
           </div>
+          <HealthAlert sid={c.id} key={`ha-${c.id}`} />
           <ChildView c={c} isParent={isParent} reload={mutate} />
           <Panel title={<span className="flex items-center gap-2"><Bell className="h-4 w-4" /> Notifications</span>} className="mt-6" testid="family-notifications">
             {data.notifications.filter((n) => n.student_id === c.id).length === 0 ? <Empty text="No notifications" /> : data.notifications.filter((n) => n.student_id === c.id).map((n) => (

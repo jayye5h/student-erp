@@ -38,6 +38,7 @@ import Forms from "@/pages/Forms";
 import Library from "@/pages/Library";
 import Transport from "@/pages/Transport";
 import Helpdesk from "@/pages/Helpdesk";
+import HealthPage from "@/pages/Health";
 import Account from "@/pages/Account";
 import { Loader } from "@/components/common";
 
@@ -89,6 +90,7 @@ function AppRouter() {
         <Route path="library" element={<Library />} />
         <Route path="transport" element={<Transport />} />
         <Route path="helpdesk" element={<Helpdesk />} />
+        <Route path="health" element={<HealthPage />} />
         <Route path="account" element={<Account />} />
         <Route path="online-classes" element={<OnlineClassesPage />} />
         <Route path="principal-desk" element={<PrincipalDeskPage />} />
