@@ -153,7 +153,8 @@ async def logout(request: Request, response: Response):
 @router.get("/sessions")
 async def list_sessions(request: Request, p: Principal = Depends(current_principal)):
     cur = _current_sid(request)
-    rows = await db.login_sessions.find({"user_id": p.user_id, "revoked": {"$ne": True}}, {"_id": 0}).sort("last_seen", -1).to_list(100)
+    cutoff = (now() - timedelta(days=7)).isoformat()
+    rows = await db.login_sessions.find({"user_id": p.user_id, "revoked": {"$ne": True}, "last_seen": {"$gte": cutoff}}, {"_id": 0}).sort("last_seen", -1).to_list(100)
     for s in rows:
         s["current"] = s["id"] == cur
     return rows

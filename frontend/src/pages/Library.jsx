@@ -84,9 +84,8 @@ function RequestBook({ onDone }) {
   );
 }
 
-function Loans({ canManage, onChange }) {
-  const { data, mutate } = useApi("/library/loans");
-  const ret = async (id) => { try { const { data } = await api.post(`/library/loans/${id}/return`); toast.success(data.fine ? `Returned · fine ₹${data.fine}` : "Returned"); mutate(); onChange(); } catch (e) { toast.error(errMsg(e)); } };
+function Loans({ canManage, data, mutate, refreshBooks }) {
+  const ret = async (id) => { try { const { data } = await api.post(`/library/loans/${id}/return`); toast.success(data.fine ? `Returned · fine ₹${data.fine}` : "Returned"); mutate(); refreshBooks(); } catch (e) { toast.error(errMsg(e)); } };
   const renew = async (id) => { const due = window.prompt("New due date (YYYY-MM-DD):", plus14()); if (!due) return; try { await api.post(`/library/loans/${id}/renew`, { due_date: due }); toast.success("Renewed"); mutate(); } catch (e) { toast.error(errMsg(e)); } };
   if (!data) return <Loader />;
   if (!data.length) return <Empty text="No loans" testid="loans-empty" />;
@@ -110,6 +109,7 @@ export default function Library() {
   const canManage = has("institution_admin", "principal", "librarian");
   const [q, setQ] = useState("");
   const { data, mutate } = useApi(`/library/books${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+  const { data: loans, mutate: mutateLoans } = useApi("/library/loans");
   const { data: reqs, mutate: mutateReqs } = useApi(canManage ? "/library/requests" : null);
   if (!data) return <Loader />;
   const books = data.books;
@@ -118,7 +118,7 @@ export default function Library() {
     <div>
       <PageHeader eyebrow="Library" title="Library"
         subtitle={canManage ? "Manage the catalogue, issue and return books and track fines." : "Search the catalogue, see your borrowed books and request new titles."}
-        actions={canManage ? <div className="flex gap-2"><IssueBook books={books} onDone={mutate} /><AddBook onDone={mutate} /></div> : <RequestBook />} />
+        actions={canManage ? <div className="flex gap-2"><IssueBook books={books} onDone={() => { mutate(); mutateLoans(); }} /><AddBook onDone={mutate} /></div> : <RequestBook />} />
       <div className="mb-4 flex items-center gap-2">
         <div className="relative w-full max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input data-testid="book-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by title, author or ISBN" className="h-10 bg-white pl-9" /></div>
@@ -137,7 +137,7 @@ export default function Library() {
             </table>
           )}
         </Panel>
-        <Panel title={canManage ? "Loans" : "My borrowed books"} testid="loans-panel"><Loans canManage={canManage} onChange={mutate} /></Panel>
+        <Panel title={canManage ? "Loans" : "My borrowed books"} testid="loans-panel"><Loans canManage={canManage} data={loans} mutate={mutateLoans} refreshBooks={mutate} /></Panel>
         {canManage && (
           <Panel title="Book requests from families" testid="bookreqs-panel" className="lg:col-span-2">
             {!reqs ? <Loader /> : reqs.length === 0 ? <Empty text="No requests" /> : reqs.map((r) => (

@@ -3,7 +3,7 @@ from datetime import date
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from core import require, current_principal, Principal, Repo, audit, now_iso, today_str, visible_student, student_scope
+from core import require, current_principal, Principal, Repo, audit, now_iso, today_str, visible_student, student_scope, db
 
 router = APIRouter(prefix="/library", tags=["library"])
 FINE_PER_DAY = 2
@@ -15,6 +15,14 @@ class BookIn(BaseModel):
     isbn: str = ""
     category: str = "General"
     copies: int = 1
+
+
+class BookEditIn(BaseModel):
+    title: Optional[str] = None
+    author: Optional[str] = None
+    isbn: Optional[str] = None
+    category: Optional[str] = None
+    copies: Optional[int] = None
 
 
 class IssueIn(BaseModel):
@@ -81,16 +89,16 @@ async def add_book(body: BookIn, p: Principal = Depends(require("library:manage"
 
 
 @router.patch("/books/{bid}")
-async def edit_book(bid: str, body: dict, p: Principal = Depends(require("library:manage"))):
+async def edit_book(bid: str, body: BookEditIn, p: Principal = Depends(require("library:manage"))):
     r = Repo(p)
     b = await r.get("library_books", bid)
-    upd = {k: body[k] for k in ("title", "author", "isbn", "category") if k in body}
-    if "copies" in body:
-        copies = int(body["copies"])
-        if copies < 1:
-            raise HTTPException(400, "Copies must be at least 1")
-        upd["copies"] = copies
-        upd["available"] = max(0, b.get("available", 0) + (copies - b["copies"]))
+    upd = {k: v for k, v in body.model_dump(exclude_none=True).items() if k != "copies"}
+    if body.copies is not None:
+        issued = b["copies"] - b.get("available", 0)
+        if body.copies < max(1, issued):
+            raise HTTPException(400, f"Copies cannot be fewer than the {issued} currently issued")
+        upd["copies"] = body.copies
+        upd["available"] = body.copies - issued
     await r.update("library_books", {"id": bid}, upd)
     return {"ok": True}
 
@@ -129,16 +137,19 @@ async def loans(student_id: Optional[str] = None, status: Optional[str] = None, 
 async def issue(body: IssueIn, p: Principal = Depends(require("library:manage"))):
     r = Repo(p)
     b = await r.get("library_books", body.book_id)
-    if b.get("available", 0) < 1:
-        raise HTTPException(400, "No copies available")
     if not _valid_date(body.due_date):
         raise HTTPException(400, "Invalid due date")
+    if date.fromisoformat(body.due_date) < date.today():
+        raise HTTPException(400, "Due date cannot be in the past")
     s = await visible_student(r, p, body.student_id)
+    dec = await db.library_books.find_one_and_update(
+        {"id": b["id"], "tenant_id": r.t, "available": {"$gt": 0}}, {"$inc": {"available": -1}})
+    if not dec:
+        raise HTTPException(400, "No copies available")
     loan = await r.insert("library_loans", {
         "book_id": b["id"], "book_title": b["title"], "student_id": s["id"], "student_name": s["name"],
         "section_id": s["current"]["section_id"], "issued_on": today_str(), "due_date": body.due_date,
         "status": "Issued", "returned_on": "", "fine": 0, "issued_by": p.name, "renewals": []})
-    await r.update("library_books", {"id": b["id"]}, {"available": b["available"] - 1})
     await audit(p, "library.issue", "loan", loan["id"], f"{b['title']} -> {s['name']}")
     return loan
 
@@ -166,6 +177,8 @@ async def renew(lid: str, body: RenewIn, p: Principal = Depends(require("library
         raise HTTPException(400, "Not an active loan")
     if not _valid_date(body.due_date):
         raise HTTPException(400, "Invalid due date")
+    if date.fromisoformat(body.due_date) < date.today():
+        raise HTTPException(400, "Due date cannot be in the past")
     await r.update("library_loans", {"id": lid}, {"due_date": body.due_date},
                    push={"renewals": {"to": body.due_date, "at": now_iso(), "by": p.name}})
     return {"ok": True}

@@ -1,0 +1,51 @@
+{
+  "summary": "Part 4 backend + frontend testing. Areas covered: sessions/device management, change-password, forms/certificates, library, transport, helpdesk, the authorised-pickup feature and the new profile tabs, and tenant isolation. Backend: 19/19 pytest cases pass. They check each flow, its permissions and the scoping rules from the review request. Frontend: all requested admin and parent flows work end to end in Playwright at 1920x1080 with no JS page errors. One integration bug: after issuing a book in the Library page, the Loans table is not refreshed. A few minor validation gaps were also found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/library/books/{bid}", "issue": "Takes a raw dict with no Pydantic model. {\"copies\":\"abc\"} returns 500 Internal Server Error because of an unguarded int(). Copies can also be reduced below the number currently issued; available is clamped to 0, so copies and issued counts become inconsistent."},
+      {"endpoint": "POST /api/library/issue and /loans/{id}/renew", "issue": "due_date is only checked to be ISO format. A due date in the past is accepted. Reproduced: a loan issued 2026-11-16 with due 2026-03-01 got an immediate fine of Rs 520."},
+      {"endpoint": "POST /api/library/issue", "issue": "The available decrement is not atomic: it reads the value, then sets available-1. Two concurrent issues of the last copy can both succeed. Use find_one_and_update with {available:{$gt:0}} and $inc:-1."},
+      {"endpoint": "GET /api/auth/sessions", "issue": "login_sessions never expire. Every login adds a row that stays 'active' forever, even after the 7-day refresh token has expired. The admin account already lists 10 sessions. last_seen only updates on /auth/refresh, not on normal requests."},
+      {"endpoint": "POST /api/helpdesk/tickets/{tid}/reply", "issue": "When the owner replies to a Resolved ticket, it stays Resolved (it is not reopened). Replies to Closed tickets are blocked only in the UI; the API still accepts them."},
+      {"endpoint": "POST /api/auth/change-password", "issue": "The new password may be the same as the current one. No check for this."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Library > Issue book (admin)", "issue": "After a successful issue, the 'Book issued' toast shows and the catalogue's available count updates, but the Loans table does NOT show the new loan until a page reload. Cause: IssueBook onDone={mutate} only re-fetches /library/books. The <Loans> component has its own useApi('/library/loans') and is never revalidated. Fix: lift the loans fetch up, or call the loans mutate as well (e.g. a shared key, or global SWR mutate('/library/loans')).", "affected_selectors": ["[data-testid='issue-confirm']", "[data-testid='loans-table']"]}
+    ],
+    "design_issues": [
+      {"screen": "Library (parent)", "issues": ["A parent's own book requests are never listed. /library/requests is only fetched when canManage is true, and RequestBook has no onDone, so a parent cannot track a request after submitting it."]},
+      {"screen": "Library loans table", "issues": ["The Due column wraps dates onto 2 lines (e.g. '2026-11-' / '09'). Add whitespace-nowrap."]},
+      {"screen": "Forms > Issue dialog", "issues": ["AttachmentInput accepts http:// links, but the backend rejects anything other than https:// or /api/files/. The admin only finds out from the error toast."]},
+      {"screen": "Transport (teacher / non-manager staff)", "issues": ["assigned_count is only returned for managers, so route cards show '0 student(s)' to other staff. That is misleading; hide the count instead."]},
+      {"screen": "Student profile > Personal & family", "issues": ["The static 'Transport: Parent drop' field is separate from the new transport_assignments. A student assigned to a route still shows 'Parent drop'."]},
+      {"screen": "Helpdesk seed data", "issues": ["Some seeded tickets/replies have timestamps later than the current time (e.g. a staff reply at 16 Nov 07:52 pm while it is 04:00 pm)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter11_part4_forms_library_transport_helpdesk.py", "/app/test_reports/pytest/pytest_iter11.xml"],
+  "action_items": [
+    "Library.jsx: revalidate /library/loans after an issue succeeds. Currently the new loan only appears after a reload.",
+    "library.py edit_book: add a Pydantic model (copies:int>=1). Do not allow copies below the number currently issued. Today a bad value causes a 500.",
+    "library.py issue/renew: reject a due_date earlier than today. Make the available decrement atomic.",
+    "auth.py: expire or filter login_sessions older than the refresh-token TTL (7d) in GET /auth/sessions, and consider updating last_seen on normal requests.",
+    "Optional: show parents their own library book requests. Reopen a Resolved ticket when its owner replies. Block replies to Closed tickets on the server.",
+    "Optional: align AttachmentInput with the backend's https-only rule in the forms Issue dialog."
+  ],
+  "critical_code_review_comments": [
+    "Frontend role checks are hardcoded and duplicate backend PERMS. Library uses has('institution_admin','principal','librarian'), Transport uses has(...,'transport_coordinator') and Forms uses a role list, while the backend already returns can_manage (books, routes, helpdesk). Use the server flag everywhere so the two cannot drift; e.g. campus_admin has forms:manage, and that is currently matched only by hand.",
+    "transport DELETE /assign/{sid} does not call visible_student. It is tenant-scoped, so there is no cross-tenant risk, but a campus-scoped transport manager could unassign a student outside their campus.",
+    "revoke-others and change-password use _current_sid(request). For Google session_token logins (no sid), cur=None, so ALL password sessions are revoked. This is acceptable, but worth documenting.",
+    "Library loans keep book_id after a book is deleted. History is preserved through book_title, which is fine. No cascade is needed."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter11_part4_forms_library_transport_helpdesk.py", "/app/memory/test_credentials.md (note only; principal password restored to Demo@1234)"],
+  "success_rate": {"backend": "100% (19/19 pytest; plus 1 minor 500 found in an edge-case curl on PATCH /library/books)", "frontend": "~95% (all requested flows work; the loans table does not refresh after an issue)"},
+  "test_credentials": "Used: admin@, principal@, teacher@, parent@greenfield.demo and admin@apex.demo, all with Demo@1234. principal@greenfield.demo was temporarily changed to TestPw@9876 and restored to Demo@1234 (verified that login works). The principal's other sessions were revoked by the revoke-others and change-password tests.",
+  "seed_data_creation": "Created test data with TEST_ prefixes. Removed: TEST_ books (deleted after return), TEST_UI_Route (unassigned, then deleted), and the non-child's transport assignment (restored to its previous route). The TEST_Uncle and TEST_Pickup Aunt pickup persons were added and then removed. Left behind because there are no delete endpoints: 3 form requests (Myra Bonafide=Issued, Aarav Character=Rejected, Aarav Bus Pass 'TEST_UI_form'=Issued), 2 library book requests ('TEST_req book' and 'TEST_UI_Request Book', both for Myra), 2 Closed helpdesk tickets ('TEST_ticket', 'TEST_UI_ticket bus delay'), and returned loan history rows (TEST_edge with fine 520, TEST_Overdue, TEST_Book, TEST_UI_Book) shown in Myra's and Aarav's library history. Seeded data was not modified: there are still 8 books, and the transport assignments total 20 across 3 routes.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Part 4 suite: tests/test_iter11_part4_forms_library_transport_helpdesk.py. Run it with the default pytest.ini (xdist loadscope). Do not pass -p no:xdist, because pytest.ini adds -n. Myra=stu_5d567ba0b979, Aarav=stu_abb77187c912. Profile tab testids: profile-tab-{documents|library|transport|personal}. Pickup persons are on the Personal & family tab ([data-testid=pickup-persons], add-pickup-btn uses window.prompt 'Name | Relation | Phone'). Server date is about 2026-11-16.",
+  "rca of the issue": "Library loans not refreshing: Library() passes onDone={mutate}, which is the books SWR mutate, to IssueBook. Loans is a child component with an independent useApi('/library/loans') key, so it never revalidates after an issue. Return works because Loans calls its own mutate together with onChange (books). Repro: on /app/library, Issue book, then the loans table is unchanged until F5."
+}

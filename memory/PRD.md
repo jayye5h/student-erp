@@ -93,4 +93,17 @@ Biglyp Ops super admin · Institution admin · Principal · Admission staff · T
 - Phase 2: Student Life (health, sports, library per Part 3 spec)
 - Then: Facilities (transport/hostel, no fees) → HR & Forms → Insights
 
+## 2026-06 — Part 4: Security, Library, Transport, Forms, Helpdesk, Profile hub (built + tested)
+- Scope confirmed with user: build all 5 areas on the existing React+FastAPI+MongoDB stack as a full functional demo (user's production is Next.js/Cloudflare — this stands in as the demo). Payments stay EXCLUDED. College-specific modules skipped.
+- Account security & login device management (auth.py + core.py): access & refresh JWTs now carry a session id (sid); current_principal checks login_sessions so a revoked session 401s immediately. GET /auth/sessions (device/ip/last-seen, current flagged), revoke one / revoke-others, change-password (policy: 8+ chars, upper/lower/digit; revokes other sessions). Existing lockout (5 fails→15min) and Google login preserved. Sessions list filters to last 7 days.
+- Parent Forms & Certificate requests (forms.py): Bonafide/Character/Transfer/Authority/Bus-pass/Other. Parent/student request for own child; staff (forms:manage) approve→issue (document_url must be /api/files or https)→or reject. /app/forms page + profile Documents tab.
+- Library (library.py): books CRUD (library:manage), issue (atomic decrement)/return(fine=overdue×₹2)/renew (no past dates), parent catalogue search + book requests + own loans. /app/library page + profile Library tab. Fines informational only (no payment).
+- Transport (transport.py): routes CRUD with driver/helper/stops (transport:manage), assign student→route+stop (upsert), parent sees child's route card. /app/transport page + profile Transport tab. No fees.
+- Helpdesk (helpdesk.py): tickets by any user, threaded replies, staff (helpdesk:manage) set status. /app/helpdesk page.
+- Student-profile hub: added Documents, Library, Transport tabs + authorised-pickup persons editor. APAAR already present.
+- New perms added to core.py: forms:manage, library:manage (+librarian), transport:manage (+transport_coordinator), helpdesk:manage.
+- Demo data: scripts/seed_phase2.py (idempotent) → 8 books, 18 loans, 4 book-requests, 3 routes, 20 transport assignments, 8 form requests, 4 tickets.
+- Tested: backend iteration 11 = 19/19 pytest pass (sessions, change-pwd, forms, library, transport, helpdesk, pickup, tenant isolation); frontend ~95% (all flows work). Fixed after test: library loans table refresh after issue, edit_book Pydantic validation (was 500), reject past-dated due dates, atomic copy decrement, stale-session filtering.
+- Open (low-pri): parents can't see their own library book-requests list; reopen Resolved ticket on owner reply; block replies to Closed tickets server-side.
+
 
