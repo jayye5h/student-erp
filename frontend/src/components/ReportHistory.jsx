@@ -67,7 +67,7 @@ export default function ReportHistory({ sid }) {
   if (!years.length) return <Panel title="Report cards" testid="report-history"><Empty text="No report cards yet" /></Panel>;
   const done = years.filter((y) => !y.in_progress);
   const best = [...done].sort((a, b) => (b.overall?.percentage || 0) - (a.overall?.percentage || 0))[0];
-  const bestRank = [...years].filter((y) => y.rank).sort((a, b) => a.rank / a.class_size - b.rank / b.class_size)[0];
+  const bestRank = [...done].filter((y) => y.rank).sort((a, b) => a.rank / a.class_size - b.rank / b.class_size)[0];
   const avgAtt = years.filter((y) => y.attendance?.percentage != null);
   const att = avgAtt.length ? Math.round((avgAtt.reduce((s, y) => s + y.attendance.percentage, 0) / avgAtt.length) * 10) / 10 : null;
   const openKey = open ?? years[0]?.academic_year;
@@ -126,7 +126,7 @@ export default function ReportHistory({ sid }) {
 
       <div className="space-y-3" data-testid="rh-year-list">
         {years.map((c, i) => (
-          <YearCard key={c.academic_year} c={c} prev={years[i + 1]} open={openKey === c.academic_year} canManage={data.can_manage}
+          <YearCard key={c.academic_year} c={c} prev={years[i + 1] && !!years[i + 1].external === !!c.external ? years[i + 1] : null} open={openKey === c.academic_year} canManage={data.can_manage}
             onToggle={() => setOpen(openKey === c.academic_year ? "__none__" : c.academic_year)} onPrint={doPrint} />
         ))}
       </div>

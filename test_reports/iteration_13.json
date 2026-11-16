@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 13 tested the year-on-year Report Card section on backend and frontend. Backend: 13 of 13 pytest tests pass (/api/students/{sid}/report-history). They cover the response shape, the order of years and trend, the in-progress year using only locked exams (Unit Test 1 is Locked, Mid-Term is Open and correctly left out), the Greenfield and Chitkara demo data (previous-school records, UGC grades, SGPA), staff can_manage, no duplicate years, and access control: a parent asking for another child gets 404, cross-tenant requests get 404, a teacher only sees their own sections, and a logged-out request gets 401. I also checked by hand that a student with a current-year draft (Anika Kulkarni) gets draft_id on the in-progress entry for staff, and the profile shows an 'Open draft card' link. Frontend: the parent nav and /app/report-cards page work, including the child selector, ?child=N preselect, 4 stat tiles, the progress chart (2 lines) and subject chart (8 lines), 6 year rows, expanding a year to the full card, exam-wise columns, attendance detail, PROVISIONAL watermark and progress note, delta arrows, and Download PDF. With window.print stubbed, the app calls it once, body gets printing-card, the .print-card portal holds only the selected year, and both are removed after afterprint. Chitkara external and UGC cards, the dashboard 'Year-on-year' link, the staff profile tab with 'Open card' leading to the single-card page (Print and remark editor present), the staff nav still opening the management page, student self-view on mobile 390px (no horizontal overflow) and the Apex parent (no nav item, no crash) all work. No page errors. NOTE: the preview URL changed during the session (frontend/.env is now https://erp-sandbox-5--7w1crpnj.preview.emergentagent.com); the old URL gave CORS 'Network Error' on login.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/students/{sid}/report-history", "issue": "Writes an audit_logs entry on every view, including every child switch and page load. This will flood the audit log. Consider throttling it or not auditing family reads."},
+      {"endpoint": "/api/students/{sid}/report-history", "issue": "c['school'] is read with direct indexing for external cards, so a KeyError (500) happens if an external card has no 'school'. No such cards exist today. Use c.get('school')."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Report Cards stat tiles", "issues": ["'Best class rank' counts the provisional in-progress year (Myra shows 8/10 · 2026-27), but 'Best year' leaves the in-progress year out. Leave in-progress out of both, or mark it as provisional."]},
+      {"screen": "Report Cards year list", "issues": ["The year-over-year delta compares previous-school % with university % (Arjun 2026-27 shows -5.3 against a CBSE Class 12 card). Consider hiding the delta across an external-to-internal change."]}
+    ]
+  },
+  "demo_data_issues": [
+    "The 2025-26 cards (previous year generated inside the ERP) look thin next to the seeded older years. Myra 2025-26 has only 1 exam column ('Annual Examination /100') and 30 working days of attendance. Simran 2025-26 has only 'End-Semester Exam (Even Sem)' and 'Present 30 of 30 working days'. 2021-22..2024-25 have 4 exams and about 210 days. fill_report_history() should also fill the 2025-26 cards with full-year exams and attendance.",
+    "The Greenfield test family data is flat: Myra is rank 8/10 in all 6 years at about 45-52%, and her remark says 'needs focused support'. Simran is rank 10/10 in progress. This is legitimate but not a great showcase."
+  ],
+  "test_report_links": ["/app/backend/tests/test_iter13_report_history.py", "/app/test_reports/pytest/pytest_iter13.xml"],
+  "action_items": [
+    "Seed: fill the 2025-26 report cards with the full exam set and full-year attendance so they match the earlier years.",
+    "Use c.get('school') for external cards in report_history.py.",
+    "Optionally leave the in-progress year out of the 'Best class rank' tile, and suppress the delta across an external-to-institution change.",
+    "Optionally reduce audit noise for reportcard.history.view."
+  ],
+  "critical_code_review_comments": [
+    "FamilyReportCards reads ?child from window.location.search only in the useState initializer. It does not react to URL changes while the page stays mounted; useSearchParams would fix this.",
+    "In report_history the 'staff' flag counts any non-family role holding reportcards:view (e.g. department_head) as staff, so those roles see drafts. Confirm this is intended.",
+    "_in_progress builds a card for every classmate on every request. Fine for small sections, but cache it or compute ranks once per section if sections grow large."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter13_report_history.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Read-only tests; the only side effect is audit_logs entries from viewing.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the current REACT_APP_BACKEND_URL from frontend/.env; it changed mid-session to erp-sandbox-5--7w1crpnj. Myra=stu_51fac0a3878f, Aarav=stu_d118899de4ff. Anika Kulkarni stu_89955e630194 has a 2026-27 Draft, which tests draft_id. Login through the UI: login-email-input / login-password-input / login-submit-btn. Clear cookies between users. The browser harness itself calls window.print once, so count app calls with care."
+}

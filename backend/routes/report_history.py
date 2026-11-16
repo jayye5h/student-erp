@@ -90,10 +90,11 @@ async def report_history(sid: str, p: Principal = Depends(require("reportcards:v
         prog["draft_id"] = drafts_current[0]["id"]
     years = sorted(cards, key=lambda c: c.get("academic_year", "")) + ([prog] if prog else [])
     for c in years:
-        c["institution"] = {"name": c["school"], "board": c.get("board"), "address": c.get("school_city", ""), "motto": ""} if c.get("external") else tenant
+        c["institution"] = {"name": c.get("school") or "Previous school", "board": c.get("board"), "address": c.get("school_city", ""), "motto": ""} if c.get("external") else tenant
     trend = [{"year": c["academic_year"], "class": c.get("grade"), "overall": (c.get("overall") or {}).get("percentage"),
               "attendance": (c.get("attendance") or {}).get("percentage"), "rank": c.get("rank"), "class_size": c.get("class_size"),
               "in_progress": bool(c.get("in_progress")), "subjects": {x["subject"]: x.get("percentage") for x in c.get("subjects", [])}} for c in years]
-    await audit(p, "reportcard.history.view", "student", sid)
+    if not p.has("parent", "student"):  # staff reads are audited; family self-views are not
+        await audit(p, "reportcard.history.view", "student", sid)
     return {"student": {k: s.get(k) for k in ("id", "name", "admission_no", "dob", "parent_name", "admission_date")}, "years": list(reversed(years)), "trend": trend,
             "can_manage": p.can("reportcards:manage")}
