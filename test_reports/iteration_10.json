@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only Playwright testing of Phase 1 (Homework, Student Diary, Circulars, Notifications) for teacher, admin and parent at 1920x1080. All requested flows passed. No JS page errors. The only console errors were 401s from the pre-login /auth/me check, which is expected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Homework (parent, multi-child)", "issues": ["Cards don't show which child the homework/submission is for (only the section label). SubmitDialog and Diary ack always use children[0]. That works now because the children are in different sections, but it is fragile."]},
+      {"screen": "Circulars (teacher)", "issues": ["The teacher sees a 'Mark as read' button on circulars they wrote themselves. Minor UX issue."]},
+      {"screen": "Homework (admin)", "issues": ["Opening a Submissions panel stretches that card very tall. The neighbouring grid card stretches to match and leaves a large empty white area."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: show the child's name on parent homework/diary cards, and let the parent pick a child when several children are in the same section",
+    "Optional: hide 'Mark as read' on circulars the current user wrote",
+    "Optional: add items-start to the homework grid so cards with an open Submissions panel don't stretch their neighbours"
+  ],
+  "critical_code_review_comments": [
+    "The teacher scope useMemo is duplicated in Homework.jsx, Diary.jsx and Circulars.jsx. Extract it into a useTeacherScope hook.",
+    "Diary NewEntry subject dropdown lists ALL subjects for teachers. It is not limited to the subjects the teacher teaches in the chosen section, unlike Homework.",
+    "SubmissionsPanel does not refresh the parent card's submission_count after evaluate/return. This is harmless because the count doesn't change."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not in scope)", "frontend": "100%"},
+  "seed_data_creation": "Created and then deleted, as admin by id: TEST_HW_UI_* homework (9-B) and TEST_DIARY_UI_* diary entry (9-B). TEST_CIRC_UI_* circular (9-B) was deleted through the admin UI. Seeded data changed as part of the requested flows: in 'Trigonometry practice set' (9-A), Aryan Wagh's submission was evaluated (8/15, comment 'TEST good work') and Meher Iyer's was returned. The parent submitted that homework for Myra. One diary entry was acknowledged and one circular marked read by the parent.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Verified: teacher hw-section = [9-B, 10-A], hw-subject = Mathematics only. diary-section = [9-B, 10-A]. Circular audience = [Grades, Sections] with targets Class 9/10 and 9-B/10-A. Teacher sees circular-del on own circulars only (2 of 4) and no circular-reads labels. Admin sees circular-reads + circular-del on all 6 circulars. sub-eval changed status to Evaluated and sub-return to Returned. Parent: family-notifications panel on /app shows items. Homework submit changed hw-mystatus to Submitted, diary-ack showed diary-acked, circular-markread showed circular-readmark. No 10-A homework is seeded, so Aarav has none."
+}

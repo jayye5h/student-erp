@@ -58,7 +58,7 @@ function NewCircular({ cfg, isTeacher, scope, onDone }) {
   );
 }
 
-function CircularCard({ c, cfg, canManage, canDelete, reload }) {
+function CircularCard({ c, cfg, canManage, canDelete, mine, reload }) {
   const del = async () => {
     if (!window.confirm("Delete this circular?")) return;
     try { await api.delete(`/circulars/${c.id}`); toast.success("Deleted"); reload(); } catch (e) { toast.error(errMsg(e)); }
@@ -85,7 +85,7 @@ function CircularCard({ c, cfg, canManage, canDelete, reload }) {
       <AttachmentList attachments={c.attachments} testid={`circular-attach-${c.id}`} />
       {!canManage && (
         <div className="mt-3">
-          {c.read ? <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600" data-testid={`circular-readmark-${c.id}`}><CheckCheck className="h-3.5 w-3.5" /> Read</span>
+          {mine ? null : c.read ? <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600" data-testid={`circular-readmark-${c.id}`}><CheckCheck className="h-3.5 w-3.5" /> Read</span>
             : <Button size="sm" variant="outline" data-testid={`circular-markread-${c.id}`} onClick={markRead}>Mark as read</Button>}
         </div>
       )}
@@ -118,7 +118,7 @@ export default function Circulars() {
         actions={canCreate && <NewCircular cfg={cfg} isTeacher={isTeacher} scope={scope} onDone={mutate} />} />
       {!data ? <Loader /> : data.length === 0 ? <Empty text="No circulars yet" testid="circulars-empty" /> : (
         <div className="grid gap-4 lg:grid-cols-2" data-testid="circulars-list">
-          {data.map((c) => <CircularCard key={c.id} c={c} cfg={cfg} canManage={canManage} canDelete={canManage || c.author_id === user?.user_id} reload={mutate} />)}
+          {data.map((c) => <CircularCard key={c.id} c={c} cfg={cfg} canManage={canManage} canDelete={canManage || c.author_id === user?.user_id} mine={c.author_id === user?.user_id} reload={mutate} />)}
         </div>
       )}
     </div>

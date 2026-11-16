@@ -196,7 +196,7 @@ export default function Homework() {
         </div>
       )}
       {!data ? <Loader /> : data.length === 0 ? <Empty text="No homework yet" testid="homework-empty" /> : (
-        <div className="grid gap-4 lg:grid-cols-2" data-testid="homework-list">
+        <div className="grid items-start gap-4 lg:grid-cols-2" data-testid="homework-list">
           {data.map((hw) => <HomeworkCard key={hw.id} hw={hw} cfg={cfg} isStaff={isStaff} reload={mutate} />)}
         </div>
       )}

@@ -78,4 +78,19 @@ Biglyp Ops super admin · Institution admin · Principal · Admission staff · T
 - Birthdays: parent/student "Class birthdays" panel (next 30 days, day+month only); Happy Birthday pop-up for the birthday child (once per day); personalised email via Emergent-managed Resend (student email, else parent) through daily cron 07:00 IST (.emergent/crons.yml -> /api/cron/birthdays); admin POST /api/birthdays/send-today
 - Not yet run through full automated testing: admission form + coaching round (testing stopped on credits)
 
+## 2026-06 — Part 3 Phase 1: Daily Academics & Parent Comms (built + tested)
+- Scope confirmed with user: build all Part 3 phases (Daily Academics & Parent Comms → Student Life → Facilities → HR & Forms → Insights); payments stay EXCLUDED; college-specific modules (placement/transcripts/affiliation) SKIPPED for now
+- Homework/Assignments (routes/learning.py): teachers assign to own section+subject (403 otherwise); parents/students scoped list + submit (own child only, late-flag past due); evaluate (marks 0..max_marks, negatives rejected) or return-for-revision; close/reopen/delete by owner/admin
+- Student Diary (routes/learning.py): categories (Homework summary/Class notes/Teacher remark/Behaviour/Reminder); teachers post to own classes; parents acknowledge own child only; invalid category/date → 400
+- Circulars/Notices (routes/comms.py): admins target all/staff/parents/students/grade/section; teachers limited to own grade/section; mark-as-read; read_count admins-only; delete by admin or author (author_id); regex-escaped feed (/notifications/feed)
+- Uploads (routes/uploads.py): POST /api/uploads (PDF/PNG/JPG/WEBP/GIF <5MB) → relative /api/files/{id}; serve_file auth-scopes non-logo files (401 logged-out, 403 cross-tenant); logos public; clearing logo soft-deletes old file
+- Frontend: Homework.jsx/Diary.jsx/Circulars.jsx + shared Attachments.jsx; sidebar links in AppShell.jsx; teacher dropdowns scoped via cfg.assignments + user.user_id
+- Demo data: scripts/seed_phase1.py (idempotent) → 22 homework, 127 submissions, 15 diary, 5 circulars, 220 notifications for Greenfield
+- Tested: backend iteration 9 = 15/15 pass; frontend iteration 10 = 100% pass (teacher/admin/parent)
+- Open (low-pri): PATCH /homework raw dict no validation; list_homework N+1; submit allowed for student outside homework section; uploads trust client content-type; parent cards don't show which child; diary subject dropdown not scoped; teacher-scope useMemo duplicated across 3 pages
+
+## Next tasks (Part 3)
+- Phase 2: Student Life (health, sports, library per Part 3 spec)
+- Then: Facilities (transport/hostel, no fees) → HR & Forms → Insights
+
 
