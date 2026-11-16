@@ -46,6 +46,8 @@ async def get_all(p: Principal = Depends(current_principal)):
 async def update_tenant(body: dict, p: Principal = Depends(require("config:manage"))):
     upd = clean(body, TENANT_FIELDS)
     _check_brand(upd)
+    if "logo" in upd and not upd["logo"]:
+        await db.files.update_many({"tenant_id": p.tenant_id, "kind": "logo", "is_deleted": False}, {"$set": {"is_deleted": True}})
     if "attendance_threshold" in body:
         upd["settings.attendance_threshold"] = int(body["attendance_threshold"])
     await db.tenants.update_one({"id": p.tenant_id}, {"$set": upd})
