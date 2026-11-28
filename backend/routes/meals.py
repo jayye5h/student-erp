@@ -204,6 +204,10 @@ async def list_diet(section_id: str = "", allergen: str = "", p: Principal = Dep
 async def get_log(section_id: str, day: str = "", slot: str = "", p: Principal = Depends(need("meals:log"))):
     r = Repo(p)
     day = day or today_str()
+    try:
+        date.fromisoformat(day)
+    except ValueError:
+        raise HTTPException(400, "Invalid date")
     if p.has("teacher") and not _can(p, "meals:kitchen"):
         from core import teacher_section_ids
         if section_id not in await teacher_section_ids(r, p):
@@ -333,8 +337,16 @@ async def optout(sid: str, body: OptIn, p: Principal = Depends(current_principal
     st = await msettings(p.tenant_id)
     if not st.get("parent_optout"):
         raise HTTPException(400, "The school doesn't allow meal opt-outs")
+    try:
+        date.fromisoformat(body.date)
+    except ValueError:
+        raise HTTPException(400, "Invalid date")
     if body.date <= today_str():
         raise HTTPException(400, f"Opt out at least {st.get('optout_cutoff_hours', 24)} hours ahead")
+    if body.slot != "all" and body.slot not in [x["key"] for x in st["slots"]]:
+        raise HTTPException(400, "Unknown meal slot")
+    if await r.find_one("meal_optouts", {"student_id": sid, "date": body.date, "slot": {"$in": [body.slot, "all"]}}):
+        raise HTTPException(400, "Already opted out for that day")
     doc = await r.insert("meal_optouts", {"student_id": sid, "date": body.date, "slot": body.slot, "reason": body.reason, "by": p.name})
     await notify(p.tenant_id, "meals.optout", f"{s['name']} opted out of {body.slot} meals on {body.date}.", s, channels=("in_app",), to="Kitchen")
     return doc

@@ -1,0 +1,62 @@
+{
+  "summary": "Iteration 14: tested Admission CRM (Part A), Student Adoption (Part B), Meals Tracker (Part C) and the Product guide, both backend and frontend. Backend: a new 25-test pytest suite passes 100% (dashboard, applicant filters, 360 view, walk-in plus duplicate merge, CSV import, notes, follow-ups, reassign reason, stage entry rules, doc rejection remark, waitlist position, the full flow from docs to interview to offer to public accept to payment link to manual partial, duplicate and full payment, then Student 'Onboarding' plus admission_no plus adoption record, adoption docs to fee plan to auto-placement to orientation to adopt to Active, bulk skipped reasons, adoption-reports, public forms (required custom field, honeypot, inactive 404), public docs upload, public pay online=false with order 400, role access for counsellor, coordinator, accounts, teacher and parent, and meals settings, menu, log, parent child view, dietary, opt-out, note, dashboard and reports). Extra probes found 3 real backend logic bugs (below). Frontend: found and FIXED one critical crash. On Applicant 360, `.then(mutate)` passed the axios response into the SWR cache, so 'Schedule interview' (and assign, edit profile, record result, payment link, follow-up) crashed the page with 'Cannot read properties of undefined (reading findIndex)'. After the fix the whole UI flow worked end to end: New applicant dialog, docs Received auto-moves to Docs stage, interview, result, offer gen/send, public offer page Accept goes to the public pay page (bank details, online disabled), Record payment shows 'Student GISPUN/2026/00xx' link, adoption kanban and detail (Quarterly plan, auto-place, attended, checklist, Adopt reaches Fully Onboarded). Also verified: Lead Forms builder (add field, save, QR, link plus iframe), public /enquire form on mobile, Reports (all rep-* panels plus CSV), Interview calendar, Settings, admin sidebar groups (all 13 nav ids), Product guide sheet, kitchen lands on /app/meals, admissionhead lands on /app/crm, Today's Meals (sections, slots, bulk, save '10 entries saved'), Weekly menu, Dietary filter, Meals dashboard and reports, and parent Meals (pm-week, note, opt-out).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/public/crm/offer/{token}/respond", "issue": "A withdrawn or closed applicant can still accept the offer through the public link. respond_offer only checks offer.status in (Sent, Draft), not applicant status/stage. Manual 'withdrawn' via /stage does not expire the offer. Verified: after withdraw, accept returns 200 and the stage goes back to payment_link (applicant reopened). Payment then leads to student creation. Fix: reject when a.status != 'open', and set offer.status='Withdrawn' when an applicant is closed.", "priority": "HIGH"},
+      {"endpoint": "POST /api/crm/applicants/{aid}/interview/result (also /offer, /interview, /stage closed paths)", "issue": "No guard once an applicant is student_created or closed. Verified: posting result 'Not Selected' on a student_created applicant moves it to not_selected/closed even though the Student Master record exists. generate_offer on a student_created applicant overwrites the accepted offer with a new Draft and a new token, which the parent can then accept again, moving the stage back to offer_accepted. The 360 UI still shows the Reschedule and Record result buttons after the student is created. Fix: refuse mutations when stage == 'student_created' or status != 'open', and hide those buttons.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/crm/applicants/{aid}/payment/manual", "issue": "The duplicate UTR/cheque check only covers this applicant's own transactions. The same UTR is accepted on a different applicant (verified 200). It should be unique per tenant. Payments can also still be recorded after the status is Completed (the UI hides the button, the API does not)."},
+      {"endpoint": "GET /api/crm/interviews?start=bad, GET /api/meals/log?day=bad", "issue": "date.fromisoformat raises an unhandled ValueError, so the endpoint returns 500. Validate and return 400."},
+      {"endpoint": "POST /api/crm/applicants/{aid}/interview, /followups", "issue": "date and due_at are not validated ('notadate' is accepted with 200). Same for meals optout date: a string compare only, slot not validated, duplicate opt-outs allowed."},
+      {"endpoint": "GET /api/crm/applicants/{aid} (_get)", "issue": "A counsellor can open any UNASSIGNED lead by id (200), although the list endpoint hides them. Probably fine, but it is inconsistent with 'counsellor sees only own leads'."},
+      {"endpoint": "GET /api/crm/dashboard", "issue": "Follow-ups from closed/won applicants still count toward 'Follow-ups due' / 'Overdue' (no status filter). The pipeline 'Student Created' and 'Payment Received' tiles are always 0 because by_stage counts only status=='open' leads, while KPI 'Converted' shows 4."},
+      {"endpoint": "POST /api/adoption/{aid}/placement", "issue": "roll_no = number of ACTIVE students in the section + 1, so two Onboarding students placed in the same section before Adopt get the same roll number. /adoption/{aid}/stage also lets you jump stages, e.g. created to placement, without the docs/fee gates as long as the target gate passes."},
+      {"endpoint": "POST /api/adoption/{aid}/fee-plan", "issue": "The Quarterly schedule's first instalment due date (10 Nov 2026) is already in the past for a student created on 28 Nov. Schedules should start from the current or next period."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Applicant360 (CrmDetail.jsx)", "issue": "FIXED by testing agent: `.then(mutate)` replaced the SWR data with the axios response, so the page crashed after Schedule interview, Record result, Reassign, Edit profile, Payment link or Follow-up. Changed to `.then(() => mutate())` (7 places).", "selector": "[data-testid='a360-iv-submit']", "priority": "CRITICAL"},
+      {"component": "Protected CRM routes for unauthorised roles", "issue": "Teacher opening /app/crm directly gets an endless spinner (the API returns 403, with no error state or redirect).", "selector": "main", "priority": "LOW"},
+      {"component": "Lead Forms builder", "issue": "Drag reorder could not be verified: Playwright drag_to between [data-testid=fb-field-1] and fb-field-0 (draggable=true) did not change the order. Please self-verify the HTML5 DnD handler.", "selector": "[data-testid^='fb-field-']", "priority": "MEDIUM"},
+      {"component": "Meals TodayMeals / dishes", "issue": "React warning 'two children with the same key Gluten' (allergen chips keyed by name when duplicated) and '<span> cannot be child of <option>' in the meal-section select.", "selector": "[data-testid='meal-section']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Applicants filters, Admission Reports, Today's Meals, Interview dialog, Manual payment dialog, Public enquiry DOB", "issues": ["These use the browser's native date picker (mm/dd/yyyy) instead of the shadcn Calendar/Popover."]},
+      {"screen": "Parent Meals and Applicant 360 documents", "issues": ["Dietary update, Opt-out (the date is typed as YYYY-MM-DD) and document Reject reason use window.prompt. This is poor UX, especially on mobile. Use proper dialogs with a calendar and allergen multi-select."]},
+      {"screen": "Adoption kanban cards", "issues": ["Admission no and grade wrap badly ('GISPUN/2026/0016 · Class' then '8' on the next line). The kanban/list toggle buttons have no data-testid."]},
+      {"screen": "Admission Settings", "issues": ["Bank field labels are lowercase raw keys ('account name', 'account no', 'ifsc', 'bank'). The Offers/escalation inputs have no data-testid."]},
+      {"screen": "Product guide sheet", "issues": ["The Welcome toast sits over the sheet's close (X) button for a few seconds after login."]},
+      {"screen": "Parent Meals", "issues": ["Myra has a peanut allergy but this week's menu shows 'Poha with peanuts' with no allergy-clash highlight in the parent view (the staff log view has allergen_clash)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter14_crm_adoption_meals.py", "/app/test_reports/pytest/iter14.xml"],
+  "action_items": [
+    "Block offer accept/decline when the applicant is closed/withdrawn (check a.status=='open') and expire the offer when the applicant is closed manually.",
+    "Refuse interview, result, offer, stage and payment mutations once stage=='student_created' or status!='open'. Hide Reschedule/Record result/Generate offer in the 360 UI after the student is created.",
+    "Make the manual-payment UTR/cheque reference unique per tenant and reject transactions once the payment is Completed.",
+    "Validate date params (interviews start, meals log day, interview date, followup due_at, optout date/slot). Return 400, not 500.",
+    "Dashboard: exclude closed/won leads from follow-up KPIs. Show the real count for the Payment Received/Student Created pipeline tiles, or label it 'open only'.",
+    "Adoption placement: compute roll_no including Onboarding students already placed in that section (or assign at Adopt time).",
+    "Verify Lead form field drag-reorder works.",
+    "Replace window.prompt flows (dietary, opt-out, doc reject) and native date inputs with shadcn dialogs and calendar.",
+    "Add an error/redirect state for 403 on CRM pages."
+  ],
+  "critical_code_review_comments": [
+    "crm.py is 1180 lines; split it into forms/applicants/offer-payment/analytics modules.",
+    "Several Mongo writes in crm.py do update_one({'id': aid}) without tenant_id, relying on a prior _get. Add tenant_id for defence in depth.",
+    "_record_txn plus create_student is not atomic: two concurrent payment completions could create two students. Use find_one_and_update with a student_id: None guard.",
+    "Public endpoints (form submit, docs upload, offer respond) have no rate limiting beyond the honeypot.",
+    "Timeline messages read 'sent (SMS, WhatsApp, email failed)' even though WhatsApp is only logged and SMS has no keys. The wording is misleading to staff."
+  ],
+  "updated_files": ["/app/frontend/src/pages/CrmDetail.jsx (7x `.then(mutate)` -> `.then(() => mutate())`)", "/app/backend/tests/test_iter14_crm_adoption_meals.py (new)"],
+  "success_rate": {"backend": "100% of 25 suite tests pass; 2 HIGH + 7 minor logic issues found in extra probes", "frontend": "~92% (all flows work after the 360 crash fix; drag-reorder not verified)"},
+  "test_credentials": "From /app/memory/test_credentials.md (Demo@1234). Used admin, admissionhead, counsellor, coordinator, accounts, kitchen, teacher and parent @greenfield.demo.",
+  "seed_data_creation": "None. All TEST_ applicants, students, adoptions, the form, notes, opt-outs, auto-created parent users (test_*@example.invalid) and the new meal logs were deleted by id after testing. Side effects on seed data that remain: (1) the Kitchen UI save overwrote 10 existing Class 9-A lunch logs for today. Statuses were identical, and logged_by/logged_at/history were restored afterwards. (2) The parent PUT on Myra Mehta's dietary profile re-saved the same values, but updated_by/updated_at changed. (3) The admission_no/student_id counters advanced by ~3 (GISPUN/2026/0016+).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run pytest /app/backend/tests/test_iter14_crm_adoption_meals.py (it uses pymongo for read lookups and cleans up its own records by id). The Greenfield tenant id is t_greenfield. Active form slugs are f963a7f1 (required custom field how_heard) and 852e7ba5; 2e5207b1 is inactive. Class 8 fee: Rs 20,000 payable on acceptance. FormDialog testids follow `${testid}-${fieldKey}` and `${testid}-submit` (e.g. a360-iv-date, a360-manual-reference). Retest: withdrawn-offer accept, mutations after student_created, cross-applicant UTR, invalid date 500s, and form drag reorder.",
+  "rca of the issue": "Applicant 360 crash: SWR's mutate(data) treats its first argument as new cache data. `api.post(...).then(mutate)` passed the axios response, so `a.stages` became undefined and `a.stages.findIndex` threw on the next render. Repro: open any applicant, Schedule interview, submit. Fix applied: `.then(() => mutate())`, which revalidates from the server instead."
+}

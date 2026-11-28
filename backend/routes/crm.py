@@ -564,6 +564,7 @@ class FollowIn(BaseModel):
 @router.post("/crm/applicants/{aid}/followups")
 async def add_followup(aid: str, body: FollowIn, p: Principal = Depends(need(CRM_LEADS))):
     a = await _get(p, aid)
+    _valid_date(body.due_at, "follow-up time")
     fu = {"id": new_id(), "due_at": body.due_at, "note": body.note, "channel": body.channel, "done": False, "by": p.name, "owner_id": a.get("counsellor_id") or p.user_id}
     await db.applicants.update_one({"id": aid}, {"$push": {"followups": fu}, "$set": {"updated_at": now_iso()}})
     await event(p.tenant_id, aid, "followup", f"Follow-up scheduled for {body.due_at}: {body.note}", p.name)
@@ -598,9 +599,23 @@ async def move(tid, a, to, by, note=""):
     await db.applicants.update_one({"id": a["id"]}, {"$set": {"stage": to, "stage_entered_at": now_iso(), "updated_at": now_iso(),
                                                               "status": "closed" if to in CLOSED else ("won" if to == "student_created" else "open")},
                                                      "$push": {"stage_history": {"stage": to, "at": now_iso(), "by": by, "note": note}}})
+    if to in CLOSED and (a.get("offer") or {}).get("status") in ("Draft", "Sent"):
+        await db.applicants.update_one({"id": a["id"]}, {"$set": {"offer.status": "Withdrawn"}})
     label = dict((k, l) for k, l, _ in STAGES).get(to) or CLOSED.get(to, to)
     await event(tid, a["id"], "stage", f"Moved to {label}{f' — {note}' if note else ''}", by)
     a["stage"] = to
+
+
+def _open(a):
+    if a.get("status") != "open" or a.get("stage") == "student_created":
+        raise HTTPException(400, "This applicant is closed or already a student")
+
+
+def _valid_date(d, what="date"):
+    try:
+        return date.fromisoformat(d[:10])
+    except (TypeError, ValueError):
+        raise HTTPException(400, f"Invalid {what}")
 
 
 def _entry_ok(a, to):
@@ -727,6 +742,8 @@ class InterviewIn(BaseModel):
 @router.post("/crm/applicants/{aid}/interview")
 async def schedule_interview(aid: str, body: InterviewIn, p: Principal = Depends(need(CRM_LEADS))):
     a = await _get(p, aid)
+    _open(a)
+    _valid_date(body.date)
     iv = {**(a.get("interview") or {}), **body.model_dump(), "scheduled_by": p.name, "scheduled_at": now_iso()}
     await db.applicants.update_one({"id": aid}, {"$set": {"interview": iv, "updated_at": now_iso()}})
     await event(p.tenant_id, aid, "interview", f"Interview scheduled {body.date} {body.time} ({body.mode}) — panel: {', '.join(body.panel) or '—'}", p.name)
@@ -746,6 +763,7 @@ class ResultIn(BaseModel):
 @router.post("/crm/applicants/{aid}/interview/result")
 async def interview_result(aid: str, body: ResultIn, p: Principal = Depends(need(CRM_LEADS))):
     a = await _get(p, aid)
+    _open(a)
     if not a.get("interview"):
         raise HTTPException(400, "Schedule the interview first")
     if body.result not in ("Selected", "Waitlisted", "Not Selected"):
@@ -762,7 +780,7 @@ async def interview_result(aid: str, body: ResultIn, p: Principal = Depends(need
 
 @router.get("/crm/interviews")
 async def interview_calendar(start: str = "", days: int = 14, p: Principal = Depends(ANY_CRM)):
-    s = start or (date.today() - timedelta(days=date.today().weekday())).isoformat()
+    s = _valid_date(start).isoformat() if start else (date.today() - timedelta(days=date.today().weekday())).isoformat()
     e = (date.fromisoformat(s) + timedelta(days=days)).isoformat()
     rows = await db.applicants.find({"tenant_id": p.tenant_id, "interview.date": {"$gte": s, "$lt": e}},
                                     {"_id": 0, "id": 1, "app_no": 1, "student": 1, "grade_name": 1, "parent_name": 1, "interview": 1, "stage": 1, "counsellor": 1}).to_list(500)
@@ -815,6 +833,9 @@ async def _make_offer(tid, a, by):
 @router.post("/crm/applicants/{aid}/offer")
 async def generate_offer(aid: str, p: Principal = Depends(need(CRM_LEADS))):
     a = await _get(p, aid)
+    _open(a)
+    if (a.get("offer") or {}).get("status") == "Accepted":
+        raise HTTPException(400, "The offer is already accepted")
     if (a.get("interview") or {}).get("result") != "Selected":
         raise HTTPException(400, "Only selected applicants can get an offer")
     return await _make_offer(p.tenant_id, a, p.name)
@@ -823,6 +844,7 @@ async def generate_offer(aid: str, p: Principal = Depends(need(CRM_LEADS))):
 @router.post("/crm/applicants/{aid}/offer/send")
 async def send_offer(aid: str, request: Request, p: Principal = Depends(need(CRM_LEADS))):
     a = await _get(p, aid)
+    _open(a)
     if not a.get("offer"):
         raise HTTPException(400, "Generate the offer first")
     await db.applicants.update_one({"id": aid}, {"$set": {"offer.status": "Sent", "offer.sent_at": now_iso(), "updated_at": now_iso()}})
@@ -861,7 +883,7 @@ class DecisionIn(BaseModel):
 @router.post("/public/crm/offer/{token}/respond")
 async def respond_offer(token: str, body: DecisionIn):
     a = await db.applicants.find_one({"offer.token": token}, {"_id": 0})
-    if not a or a["offer"]["status"] not in ("Sent", "Draft"):
+    if not a or a["offer"]["status"] not in ("Sent", "Draft") or a.get("status") != "open":
         raise HTTPException(400, "This offer can no longer be answered")
     if a["offer"]["expires_on"] < today_str():
         raise HTTPException(400, "This offer has expired")
@@ -905,6 +927,7 @@ class PayLinkIn(BaseModel):
 @router.post("/crm/applicants/{aid}/payment")
 async def payment_link(aid: str, body: PayLinkIn, request: Request, p: Principal = Depends(need(CRM_FEES, CRM_LEADS))):
     a = await _get(p, aid)
+    _open(a)
     if (a.get("offer") or {}).get("status") != "Accepted":
         raise HTTPException(400, "The offer must be accepted first")
     pay = await _make_payment(p.tenant_id, a, body.amount, p.name)
@@ -941,8 +964,12 @@ async def manual_payment(aid: str, body: ManualPayIn, p: Principal = Depends(nee
         raise HTTPException(400, "Create the payment link first")
     if body.mode not in ("Bank transfer", "Cheque/DD", "Cash"):
         raise HTTPException(400, "Mode must be Bank transfer, Cheque/DD or Cash")
-    if any(t.get("reference") == body.reference for t in a["payment"]["txns"]):
+    if a["payment"]["status"] == "Completed":
+        raise HTTPException(400, "Payment is already complete")
+    if await db.applicants.find_one({"tenant_id": p.tenant_id, "payment.txns.reference": body.reference}):
         raise HTTPException(400, "This UTR / cheque number is already recorded")
+    if body.date:
+        _valid_date(body.date)
     txn = {"id": new_id(), "mode": body.mode, "amount": round(body.amount), "reference": body.reference, "date": body.date or today_str(), "bank": body.bank,
            "status": "Bounced" if body.status == "Bounced" else "Cleared", "by": p.name, "at": now_iso()}
     pay = await _record_txn(p.tenant_id, a, txn, p.name)
@@ -1079,7 +1106,7 @@ async def crm_dashboard(p: Principal = Depends(ANY_CRM)):
     for a in rows:
         a["sla"] = _sla(a, st)
         for fu in a.get("followups", []):
-            if not fu["done"]:
+            if not fu["done"] and a["status"] == "open":
                 fus.append({**fu, "applicant_id": a["id"], "student": a["student"]["name"], "app_no": a["app_no"], "overdue": fu["due_at"] < now})
         if a["sla"]["breached"]:
             breaches.append(a)

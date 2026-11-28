@@ -34,7 +34,7 @@ export function Applicant360() {
             fields={[{ key: "to", label: "Outcome", options: ["lost", "withdrawn"], default: "lost" }, { key: "note", label: "Reason", wide: true }]} onSubmit={(v) => post("stage", v, "Closed")} />}
           {a.can.full && <FormDialog testid="a360-assign" title="Reassign counsellor" trigger={<Button variant="outline" data-testid="a360-assign-btn">Reassign</Button>}
             fields={[{ key: "user", label: "Counsellor", options: a.counsellors.map((c) => c.name) }, { key: "reason", label: "Reason", wide: true }]}
-            onSubmit={(v) => api.post(`/crm/applicants/${id}/assign`, { user_id: a.counsellors.find((c) => c.name === v.user)?.user_id, reason: v.reason }).then(mutate)} />}
+            onSubmit={(v) => api.post(`/crm/applicants/${id}/assign`, { user_id: a.counsellors.find((c) => c.name === v.user)?.user_id, reason: v.reason }).then(() => mutate())} />}
         </div>} />
       <div className="mb-5 flex gap-1 overflow-x-auto" data-testid="a360-stages">
         {a.stages.map((s, i) => <div key={s.key} className={`min-w-[92px] flex-1 rounded-lg px-2 py-1.5 text-center text-[10px] font-semibold ${i < idx || a.stage === "student_created" ? "bg-emerald-100 text-emerald-800" : i === idx ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500"}`}>{s.label}</div>)}
@@ -52,7 +52,7 @@ export function Applicant360() {
             onSubmit={(v) => { const [n2, p2] = (v.parent2 || "").split(",").map((x) => x.trim());
               return api.patch(`/crm/applicants/${id}`, { student: { dob: v.dob, gender: v.gender, blood_group: v.blood_group, photo_url: v.photo_url }, tags: v.tags.split(",").map((t) => t.trim()).filter(Boolean),
                 prev_school: { ...a.prev_school, school: v.school, last_class: v.last_class }, parents: [a.parents[0], ...(n2 ? [{ relation: "Parent", name: n2, phone: p2 || "", email: "" }] : [])],
-                academic_history: v.history.split("\n").filter((l) => l.includes(":")).map((l) => ({ year: l.split(":")[0].trim(), percentage: l.split(":")[1].trim() })) }).then(mutate); }} />}>
+                academic_history: v.history.split("\n").filter((l) => l.includes(":")).map((l) => ({ year: l.split(":")[0].trim(), percentage: l.split(":")[1].trim() })) }).then(() => mutate()); }} />}>
             <div className="flex gap-4">
               {a.student.photo_url ? <img src={a.student.photo_url} alt="" className="h-20 w-20 rounded-xl object-cover" /> : <div className="grid h-20 w-20 place-items-center rounded-xl bg-indigo-100 text-2xl font-bold text-indigo-700">{a.student.name[0]}</div>}
               <div className="grid flex-1 grid-cols-2 gap-x-6 gap-y-1 text-xs md:grid-cols-3">
@@ -85,15 +85,15 @@ export function Applicant360() {
             <Panel title="Interview" testid="a360-interview">
               {iv.date ? <div className="text-xs"><b>{fmtDate(iv.date)} {iv.time}</b> · {iv.mode} · {iv.venue}<div className="text-slate-500">Panel: {(iv.panel || []).join(", ")}</div>
                 {iv.result && <div className="mt-2"><b>{iv.result}</b>{iv.waitlist_pos && ` · waitlist #${iv.waitlist_pos}`} — {iv.remarks}<div className="text-slate-500">{Object.entries(iv.scores || {}).map(([k, v]) => `${k} ${v}/10`).join(" · ")}</div></div>}</div> : <Empty text="Not scheduled" />}
-              <div className="mt-2 flex gap-2">
+              {a.status === "open" && <div className="mt-2 flex gap-2">
                 <FormDialog testid="a360-iv" title="Schedule interview" trigger={<Button size="sm" variant="outline" data-testid="a360-iv-btn">{iv.date ? "Reschedule" : "Schedule"}</Button>}
                   fields={[{ key: "date", label: "Date", type: "date" }, { key: "time", label: "Time", type: "time", default: "10:00" }, { key: "mode", label: "Mode", options: ["In person", "Online"], default: "In person" },
                     { key: "venue", label: "Venue or meeting link", wide: true }, { key: "panel", label: "Panel (comma separated)", wide: true }]}
-                  onSubmit={(v) => api.post(`/crm/applicants/${id}/interview`, { ...v, panel: v.panel.split(",").map((x) => x.trim()).filter(Boolean) }).then(mutate)} />
+                  onSubmit={(v) => api.post(`/crm/applicants/${id}/interview`, { ...v, panel: v.panel.split(",").map((x) => x.trim()).filter(Boolean) }).then(() => mutate())} />
                 {iv.date && <FormDialog testid="a360-ivr" title="Interview evaluation" trigger={<Button size="sm" className="bg-indigo-600" data-testid="a360-ivr-btn">Record result</Button>}
                   fields={[...a.eval_criteria.map((c) => ({ key: c, label: `${c} (0-10)`, type: "number", default: 7 })), { key: "result", label: "Result", options: ["Selected", "Waitlisted", "Not Selected"], default: "Selected" }, { key: "remarks", label: "Remarks", wide: true }]}
-                  onSubmit={(v) => api.post(`/crm/applicants/${id}/interview/result`, { result: v.result, remarks: v.remarks, scores: Object.fromEntries(a.eval_criteria.map((c) => [c, Number(v[c])])) }).then(mutate)} />}
-              </div>
+                  onSubmit={(v) => api.post(`/crm/applicants/${id}/interview/result`, { result: v.result, remarks: v.remarks, scores: Object.fromEntries(a.eval_criteria.map((c) => [c, Number(v[c])])) }).then(() => mutate())} />}
+              </div>}
             </Panel>
             <Panel title="Offer & payment" testid="a360-offer">
               {a.offer ? <div className="text-xs"><b>{a.offer.status}</b> · expires {fmtDate(a.offer.expires_on)}<div>Admission fee ₹{a.offer.admission_fee?.toLocaleString("en-IN")} · annual ₹{a.offer.annual_fee?.toLocaleString("en-IN")}</div>
@@ -106,7 +106,7 @@ export function Applicant360() {
                 {iv.result === "Selected" && !a.offer && <Button size="sm" className="bg-indigo-600" data-testid="a360-offer-gen" onClick={() => post("offer", {}, "Offer generated")}>Generate offer</Button>}
                 {a.offer && ["Draft", "Sent"].includes(a.offer.status) && <Button size="sm" variant="outline" data-testid="a360-offer-send" onClick={() => post("offer/send", {}, "Offer sent by SMS, email & WhatsApp")}>{a.offer.status === "Sent" ? "Resend offer" : "Send offer"}</Button>}
                 {a.offer?.status === "Accepted" && a.payment?.status !== "Completed" && <FormDialog testid="a360-paylink" title="Payment link" trigger={<Button size="sm" variant="outline" data-testid="a360-paylink-btn">Send payment link</Button>}
-                  fields={[{ key: "amount", label: "Amount (₹)", type: "number", default: a.payment?.amount || a.offer.admission_fee }]} onSubmit={(v) => api.post(`/crm/applicants/${id}/payment`, { amount: Number(v.amount) }).then(mutate)} />}
+                  fields={[{ key: "amount", label: "Amount (₹)", type: "number", default: a.payment?.amount || a.offer.admission_fee }]} onSubmit={(v) => api.post(`/crm/applicants/${id}/payment`, { amount: Number(v.amount) }).then(() => mutate())} />}
                 {a.payment && a.payment.status !== "Completed" && (a.can.fees || a.can.full) && <FormDialog testid="a360-manual" title="Record bank transfer / cheque" trigger={<Button size="sm" className="bg-emerald-600" data-testid="a360-manual-btn">Record payment</Button>}
                   fields={[{ key: "mode", label: "Mode", options: ["Bank transfer", "Cheque/DD", "Cash"], default: "Bank transfer" }, { key: "amount", label: "Amount", type: "number", default: a.payment.amount - a.payment.paid },
                     { key: "reference", label: "UTR / cheque no." }, { key: "date", label: "Date", type: "date" }, { key: "bank", label: "Bank" }, { key: "status", label: "Status", options: ["Cleared", "Bounced"], default: "Cleared" }]}
@@ -118,7 +118,7 @@ export function Applicant360() {
         <div className="space-y-5">
           <Panel title="Follow-ups" testid="a360-followups" action={<FormDialog testid="a360-fu" title="Schedule follow-up" trigger={<Button size="sm" variant="outline" data-testid="a360-fu-btn">Add</Button>}
             fields={[{ key: "due_at", label: "When", type: "datetime-local" }, { key: "channel", label: "Channel", options: ["Call", "WhatsApp", "Email", "Visit"], default: "Call" }, { key: "note", label: "Note", wide: true }]}
-            onSubmit={(v) => api.post(`/crm/applicants/${id}/followups`, { ...v, due_at: new Date(v.due_at).toISOString() }).then(mutate)} />}>
+            onSubmit={(v) => api.post(`/crm/applicants/${id}/followups`, { ...v, due_at: new Date(v.due_at).toISOString() }).then(() => mutate())} />}>
             {a.followups.length === 0 ? <Empty text="None" /> : a.followups.map((f) => (
               <div key={f.id} className="flex items-start justify-between border-b border-indigo-50 py-1.5 text-xs last:border-0">
                 <span className={f.done ? "text-slate-400 line-through" : ""}>{f.channel}: {f.note}<div className="text-[10px]">{fmtDateTime(f.due_at)}{f.outcome && ` · ${f.outcome}`}</div></span>
@@ -205,7 +205,7 @@ export function AdoptionDetail() {
             <FormDialog testid="adp-manual" title="Manual placement" trigger={<Button size="sm" variant="outline">Manual…</Button>}
               fields={[{ key: "section", label: "Section", options: d.sections.map((s) => `${s.name} (${s.count}/${s.capacity || 40})`) }, { key: "house", label: "House", options: d.houses },
                 { key: "second_language", label: "Second language", options: ["Hindi", "Marathi", "Sanskrit", "French"] }, { key: "electives", label: "Electives (comma separated)", wide: true }]}
-              onSubmit={(v) => api.post(`/adoption/${id}/placement`, { section_id: d.sections.find((s) => v.section?.startsWith(`${s.name} `))?.id || "", house: v.house, second_language: v.second_language, electives: (v.electives || "").split(",").map((x) => x.trim()).filter(Boolean) }).then(mutate)} />
+              onSubmit={(v) => api.post(`/adoption/${id}/placement`, { section_id: d.sections.find((s) => v.section?.startsWith(`${s.name} `))?.id || "", house: v.house, second_language: v.second_language, electives: (v.electives || "").split(",").map((x) => x.trim()).filter(Boolean) }).then(() => mutate())} />
           </div>
         </Panel>
         <Panel title="4 · Orientation" testid="adp-orient">

@@ -22,7 +22,8 @@ function Sel({ value, onChange, items, placeholder, testid }) {
 }
 
 export function LeadDashboard() {
-  const { data } = useApi("/crm/dashboard");
+  const { data, error } = useApi("/crm/dashboard");
+  if (error) return <div className="p-10 text-sm text-slate-500" data-testid="crm-no-access">You don't have access to Admissions.</div>;
   if (!data) return <Loader />;
   const k = data.kpis;
   return (

@@ -11,8 +11,8 @@ const ST = { "Eaten-full": "bg-emerald-600 text-white", "Eaten-partial": "bg-amb
 const CAT = { Veg: "border-emerald-500 text-emerald-700", "Non-veg": "border-rose-500 text-rose-700", Egg: "border-amber-500 text-amber-700" };
 const monday = (d = new Date()) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
 const todayStr = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const Badges = ({ b }) => <>{[...(b?.allergies || []), ...(b?.intolerances || [])].map((a) => <span key={a} className="ml-1 rounded-full bg-rose-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">{a}</span>)}{b?.preference && <span className="ml-1 rounded-full bg-indigo-50 px-1.5 text-[9px] font-semibold text-indigo-700">{b.preference}</span>}</>;
-const Dish = ({ d }) => <div className={`mb-1 rounded-lg border-l-4 bg-white px-2 py-1 text-[11px] ${CAT[d.category]}`}><b>{d.dish}</b><div className="text-[10px] text-slate-500">{d.category}{d.allergens?.length ? ` · ${d.allergens.join(", ")}` : ""}</div></div>;
+const Badges = ({ b }) => <>{[...(b?.allergies || []), ...(b?.intolerances || [])].map((a, i) => <span key={`${a}-${i}`} className="ml-1 rounded-full bg-rose-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">{a}</span>)}{b?.preference && <span className="ml-1 rounded-full bg-indigo-50 px-1.5 text-[9px] font-semibold text-indigo-700">{b.preference}</span>}</>;
+const Dish = ({ d, avoid = [] }) => { const clash = (d.allergens || []).some((x) => avoid.some((y) => { const a = x.toLowerCase(), b = y.toLowerCase(); return a.includes(b) || b.includes(a); })); return <div className={`mb-1 rounded-lg border-l-4 px-2 py-1 text-[11px] ${clash ? "bg-rose-50 ring-1 ring-rose-400" : "bg-white"} ${CAT[d.category]}`} data-testid={clash ? "dish-clash" : undefined}><b>{d.dish}</b>{clash && <span className="ml-1 rounded bg-rose-600 px-1 text-[9px] font-bold text-white">ALLERGY</span>}<div className="text-[10px] text-slate-500">{d.category}{d.allergens?.length ? ` · ${d.allergens.join(", ")}` : ""}</div></div>; };
 
 export function TodayMeals() {
   const { data: cfg } = useApi("/config/all");
@@ -29,7 +29,7 @@ export function TodayMeals() {
     <div>
       <PageHeader eyebrow="Meals" title="Today's meals" subtitle="Present students default to Eaten-full — mark only the exceptions, then save." />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <select data-testid="meal-section" value={sec} onChange={(e) => setSec(e.target.value)} className="h-9 rounded-lg border border-indigo-100 px-2 text-sm">{(cfg?.sections || []).map((s) => <option key={s.id} value={s.id}>{(cfg.grades.find((g) => g.id === s.grade_id) || {}).name}-{s.name}</option>)}</select>
+        <select data-testid="meal-section" value={sec} onChange={(e) => setSec(e.target.value)} className="h-9 rounded-lg border border-indigo-100 px-2 text-sm">{(cfg?.sections || []).map((s) => <option key={s.id} value={s.id}>{`${(cfg.grades.find((g) => g.id === s.grade_id) || {}).name}-${s.name}`}</option>)}</select>
         <Input type="date" value={day} max={todayStr()} onChange={(e) => setDay(e.target.value)} className="h-9 w-40" data-testid="meal-date" />
         {data?.slots.map((s) => <Button key={s.key} size="sm" variant={data.slot === s.key ? "default" : "outline"} className={data.slot === s.key ? "bg-indigo-600" : ""} onClick={() => setSlot(s.key)} data-testid={`meal-slot-${s.key}`}>{s.label}</Button>)}
       </div>
@@ -191,7 +191,7 @@ export function ParentMeals() {
         </div>
         <Panel title="This week's menu" className="mb-5" testid="pm-menu">{!data.menu ? <Empty text="Menu not published yet" /> : <div className="grid gap-2 md:grid-cols-6">{data.settings.days.map((d) => (
           <div key={d} className={`rounded-xl p-2 ${d === todayKey ? "bg-indigo-100" : "bg-indigo-50/50"}`}><div className="mb-1 text-xs font-bold">{d}{d === todayKey && " · today"}</div>
-            {data.settings.slots.map((s) => ((data.menu.days[d] || {})[s.key] || []).map((x, i) => <div key={s.key + i}><div className="text-[9px] uppercase text-slate-400">{s.label}</div><Dish d={x} /></div>))}</div>))}</div>}</Panel>
+            {data.settings.slots.map((s) => ((data.menu.days[d] || {})[s.key] || []).map((x, i) => <div key={s.key + i}><div className="text-[9px] uppercase text-slate-400">{s.label}</div><Dish d={x} avoid={[...(data.badges?.allergies || []), ...(data.badges?.intolerances || [])]} /></div>))}</div>))}</div>}</Panel>
         <div className="grid gap-5 lg:grid-cols-2">
           <Panel title="Daily log" testid="pm-log">{data.logs.length === 0 ? <Empty text="No meals logged yet" /> : data.logs.slice(0, 20).map((x) => <div key={x.id} className="flex justify-between border-b border-indigo-50 py-1 text-xs"><span>{fmtDate(x.date)} · {x.slot}{x.note && <span className="text-slate-500"> — {x.note}</span>}</span><span className={`rounded px-1.5 text-[10px] ${ST[x.status]}`}>{x.status}</span></div>)}</Panel>
           <div className="space-y-5">
