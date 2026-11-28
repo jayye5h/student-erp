@@ -1054,6 +1054,8 @@ async def main():
         res["report_history"] = await fill_report_history(c)
         print(tid, res)
     await fill_coaching()
+    from scripts.seed_crm import main as seed_crm
+    await seed_crm()
     return created
 
 

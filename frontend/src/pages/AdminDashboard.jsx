@@ -1,3 +1,4 @@
+import ProductGuide from "@/components/ProductGuide";
 import { Link } from "react-router-dom";
 import { Users, UserCheck, UserPlus, CalendarOff, GraduationCap, FileText, AlertTriangle } from "lucide-react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar } from "recharts";
@@ -53,7 +54,7 @@ export default function AdminDashboard() {
   const funnel = FUNNEL.map((s) => ({ stage: s.replace("Test/Interview", "Test"), n: data.funnel[s] || 0 }));
   return (
     <div>
-      <PageHeader eyebrow={user.tenant?.name} title={`Good day, ${user.name.split(" ")[0]}`} subtitle="Institution snapshot for today — attendance, admissions and academic progress." />
+      <PageHeader eyebrow={user.tenant?.name} title={`Good day, ${user.name.split(" ")[0]}`} subtitle="Institution snapshot for today — attendance, admissions and academic progress." actions={<ProductGuide />} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard testid="stat-students" label="Active students" value={data.students} icon={Users} hint={`${data.sections} sections`} />
         <StatCard testid="stat-attendance-today" label="Attendance today" value={rate != null ? `${rate}%` : "—"} icon={UserCheck} tone="emerald" hint={`${marked} marked · ${t.Absent || 0} absent`} />

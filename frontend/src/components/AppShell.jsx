@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText,
   Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers, LifeBuoy,
   CalendarClock, BookOpen, UserCheck, ImagePlus, BookOpenCheck, NotebookPen, Newspaper,
-  FileSignature, BookMarked, Bus, LifeBuoy as LifeBuoyIcon, HeartPulse,
+  FileSignature, BookMarked, Bus, LifeBuoy as LifeBuoyIcon, HeartPulse, GraduationCap, CalendarDays, BarChart3, Utensils,
 } from "lucide-react";
 import { useAuth, OFFICE } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
@@ -39,7 +39,29 @@ function buildNav(user) {
   if (r.size && !coach) items.push({ to: "/app/online-classes", label: "Online Classes", icon: Video, id: "online-classes" });
   if (r.size) items.push({ to: "/app/achievements", label: "Achievements", icon: Trophy, id: "achievements" });
   if (r.size) items.push({ to: "/app/principal-desk", label: coach || userKind(user) !== "school" ? "Director's Desk" : "Principal's Desk", icon: Megaphone, id: "principal-desk" });
-  if (has(...OFFICE)) items.push({ to: "/app/admissions", label: "Admissions", icon: UserPlus, id: "admissions" });
+  const CRM = ["institution_admin", "principal", "admission_head", "admission_staff", "counsellor", "admission_coordinator", "accounts_staff"];
+  if (has(...CRM)) {
+    const g = "Admissions";
+    items.push({ to: "/app/crm", end: true, label: "Lead Dashboard", icon: UserPlus, id: "crm-dashboard", group: g });
+    items.push({ to: "/app/crm/applicants", label: "All Applicants", icon: Users, id: "crm-applicants", group: g });
+    if (!has("counsellor") || has("institution_admin", "principal", "admission_head")) items.push({ to: "/app/adoption", label: "Student Adoption", icon: GraduationCap, id: "adoption", group: g });
+    items.push({ to: "/app/crm/interviews", label: "Interview Calendar", icon: CalendarDays, id: "crm-interviews", group: g });
+    if (has("institution_admin", "principal", "admission_head")) items.push({ to: "/app/crm/forms", label: "Lead Forms", icon: FileText, id: "crm-forms", group: g });
+    if (has("institution_admin", "principal", "admission_head", "accounts_staff")) items.push({ to: "/app/crm/reports", label: "Admission Reports", icon: BarChart3, id: "crm-reports", group: g });
+    if (has("institution_admin", "principal", "admission_head", "accounts_staff")) items.push({ to: "/app/crm/settings", label: "Admission Settings", icon: Settings2, id: "crm-settings", group: g });
+  }
+  if (!coach && has("institution_admin", "principal", "kitchen_staff", "teacher")) {
+    const g = "Meals";
+    items.push({ to: "/app/meals", end: true, label: "Today's Meals", icon: Utensils, id: "meals-today", group: g });
+    if (has("institution_admin", "principal", "kitchen_staff")) items.push({ to: "/app/meals/menu", label: "Weekly Menu", icon: CalendarDays, id: "meals-menu", group: g });
+    items.push({ to: "/app/meals/dietary", label: "Dietary Profiles", icon: HeartPulse, id: "meals-dietary", group: g });
+    if (has("institution_admin", "principal", "kitchen_staff")) {
+      items.push({ to: "/app/meals/dashboard", label: "Meals Dashboard", icon: BarChart3, id: "meals-dashboard", group: g });
+      items.push({ to: "/app/meals/reports", label: "Meals Reports", icon: FileText, id: "meals-reports", group: g });
+    }
+    if (has("institution_admin", "principal")) items.push({ to: "/app/meals/settings", label: "Meals Settings", icon: Settings2, id: "meals-settings", group: g });
+  }
+  if (!coach && has("parent") && !has("institution_admin", "principal", "teacher")) items.push({ to: "/app/meals/child", label: "Meals", icon: Utensils, id: "meals-child" });
   if (has(...OFFICE, "teacher", "health_officer", ...STUDENT_READERS)) items.push({ to: "/app/students", label: "Students", icon: Users, id: "students" });
   if (coach) {
     // section-based modules do not apply to coaching institutes
@@ -87,7 +109,9 @@ function Sidebar({ user, onNav }) {
   const items = buildNav(user);
   return (
     <nav className="flex flex-1 flex-col gap-0.5 px-3">
-      {items.map((it) => (
+      {items.map((it, i) => (
+        <div key={it.to}>
+        {it.group && items[i - 1]?.group !== it.group && <div className="mt-3 px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-200/60" data-testid={`nav-group-${it.group.toLowerCase()}`}>{it.group}</div>}
         <NavLink
           key={it.to}
           to={it.to}
@@ -102,6 +126,8 @@ function Sidebar({ user, onNav }) {
         >
           <it.icon className="h-4 w-4" aria-hidden /> {it.label}
         </NavLink>
+        {it.group && items[i + 1]?.group !== it.group && <div className="mb-2" />}
+        </div>
       ))}
     </nav>
   );

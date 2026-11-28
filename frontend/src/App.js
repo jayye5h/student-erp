@@ -38,6 +38,10 @@ import Forms from "@/pages/Forms";
 import Library from "@/pages/Library";
 import Transport from "@/pages/Transport";
 import Helpdesk from "@/pages/Helpdesk";
+import { LeadDashboard, Applicants, InterviewCalendar, LeadForms, CrmReports, CrmSettings } from "@/pages/Crm";
+import { Applicant360, Adoption, AdoptionDetail } from "@/pages/CrmDetail";
+import { TodayMeals, WeeklyMenu, DietaryProfiles, MealsDashboard, MealsReports, MealsSettings, ParentMeals } from "@/pages/Meals";
+import { PublicApply, PublicDocs, PublicOffer, PublicPay } from "@/pages/PublicAdmission";
 import HealthPage from "@/pages/Health";
 import Account from "@/pages/Account";
 import { Loader } from "@/components/common";
@@ -57,6 +61,10 @@ function AppRouter() {
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/apply/:code" element={<Apply />} />
+      <Route path="/enquire/:slug" element={<PublicApply />} />
+      <Route path="/admission-docs/:token" element={<PublicDocs />} />
+      <Route path="/admission-offer/:token" element={<PublicOffer />} />
+      <Route path="/admission-pay/:token" element={<PublicPay />} />
       <Route path="/app" element={<Protected><AppShell /></Protected>}>
         <Route index element={<Home />} />
         <Route path="platform" element={<Platform />} />
@@ -91,6 +99,22 @@ function AppRouter() {
         <Route path="transport" element={<Transport />} />
         <Route path="helpdesk" element={<Helpdesk />} />
         <Route path="health" element={<HealthPage />} />
+        <Route path="crm" element={<LeadDashboard />} />
+        <Route path="crm/applicants" element={<Applicants />} />
+        <Route path="crm/applicants/:id" element={<Applicant360 />} />
+        <Route path="crm/interviews" element={<InterviewCalendar />} />
+        <Route path="crm/forms" element={<LeadForms />} />
+        <Route path="crm/reports" element={<CrmReports />} />
+        <Route path="crm/settings" element={<CrmSettings />} />
+        <Route path="adoption" element={<Adoption />} />
+        <Route path="adoption/:id" element={<AdoptionDetail />} />
+        <Route path="meals" element={<TodayMeals />} />
+        <Route path="meals/menu" element={<WeeklyMenu />} />
+        <Route path="meals/dietary" element={<DietaryProfiles />} />
+        <Route path="meals/dashboard" element={<MealsDashboard />} />
+        <Route path="meals/reports" element={<MealsReports />} />
+        <Route path="meals/settings" element={<MealsSettings />} />
+        <Route path="meals/child" element={<ParentMeals />} />
         <Route path="account" element={<Account />} />
         <Route path="online-classes" element={<OnlineClassesPage />} />
         <Route path="principal-desk" element={<PrincipalDeskPage />} />

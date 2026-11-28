@@ -8,7 +8,7 @@ import logging
 from fastapi import FastAPI, APIRouter
 from starlette.middleware.cors import CORSMiddleware
 from core import db, client
-from routes import auth, platform, config, admissions, students, attendance, exams, dashboard, timetable, engagement, coaching, birthdays, institution, syllabus, staff, learning, comms, uploads, forms, library, transport, helpdesk, health, report_history
+from routes import auth, platform, config, admissions, students, attendance, exams, dashboard, timetable, engagement, coaching, birthdays, institution, syllabus, staff, learning, comms, uploads, forms, library, transport, helpdesk, health, report_history, crm, adoption, meals
 from seed import seed_all
 
 app = FastAPI(title="Biglyp ERP")
@@ -20,7 +20,7 @@ async def root():
     return {"service": "Biglyp ERP", "status": "ok"}
 
 
-for m in (auth, platform, config, admissions, students, attendance, exams, dashboard, timetable, engagement, coaching, birthdays, institution, syllabus, staff, learning, comms, uploads, forms, library, transport, helpdesk, health, report_history):
+for m in (auth, platform, config, admissions, students, attendance, exams, dashboard, timetable, engagement, coaching, birthdays, institution, syllabus, staff, learning, comms, uploads, forms, library, transport, helpdesk, health, report_history, crm, adoption, meals):
     api.include_router(m.router)
 api.include_router(admissions.public)
 api.include_router(birthdays.cron)

@@ -12,6 +12,9 @@ export default function Home() {
   if (has("teacher")) return <TeacherDashboard />;
   if (has("parent", "student")) return <FamilyDashboard />;
   if (has("health_officer")) return <Navigate to="/app/health" replace />;
+  if (has("admission_head", "counsellor", "admission_coordinator")) return <Navigate to="/app/crm" replace />;
+  if (has("kitchen_staff")) return <Navigate to="/app/meals" replace />;
+  if (has("accounts_staff")) return <Navigate to="/app/crm" replace />;
   if (has("department_head", "accounts_staff", "sports_coordinator", "librarian", "transport_coordinator", "hostel_warden", "hr_staff", "counsellor", "external_auditor")) return <StaffHome />;
   if (has("alumni")) return <StaffHome />;
   if (user.platform_role) return <Navigate to="/app/platform" replace />;
