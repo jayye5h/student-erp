@@ -129,7 +129,9 @@ async def save_menu(body: MenuIn, p: Principal = Depends(need("meals:kitchen")))
     else:
         await r.insert("meal_menus", {**data, "published": False})
     await audit(p, "meals.menu.save", "menu", body.week_start)
-    return await r.find_one("meal_menus", {"week_start": body.week_start, "group": body.group})
+    doc = await r.find_one("meal_menus", {"week_start": body.week_start, "group": body.group})
+    doc.pop("_id", None)
+    return doc
 
 
 @router.post("/meals/menu/publish")
@@ -229,7 +231,8 @@ async def get_log(section_id: str, day: str = "", slot: str = "", p: Principal =
         default = "Opted out" if s["id"] in opt else ("Eaten-full" if present else "Absent")
         lg = logs.get(s["id"])
         b = badges.get(s["id"], {})
-        clash = [d["dish"] for d in dishes if set(d.get("allergens", [])) & set(b.get("allergies", []) + b.get("intolerances", []))]
+        avoid = [y.lower() for y in b.get("allergies", []) + b.get("intolerances", [])]
+        clash = [d["dish"] for d in dishes if any(x.lower() in y or y in x.lower() for x in d.get("allergens", []) for y in avoid)]
         rows.append({"student_id": s["id"], "name": s["name"], "roll_no": s["current"].get("roll_no"), "attendance": att.get(s["id"], "Not marked"),
                      "mode": s.get("meal_mode") or ("tiffin" if st["meal_type"] == "tiffin" else "school"), "opted_out": s["id"] in opt,
                      "status": (lg or {}).get("status") or default, "tiffin": (lg or {}).get("tiffin") or {}, "note": (lg or {}).get("note", ""), "logged": bool(lg),

@@ -231,7 +231,9 @@ async def put_fee(body: FeeIn, p: Principal = Depends(need(CRM_FEES))):
     else:
         await r.insert("fee_structures", data)
     await audit(p, "fees.structure", "grade", body.grade_id)
-    return await r.find_one("fee_structures", {"grade_id": body.grade_id})
+    doc = await r.find_one("fee_structures", {"grade_id": body.grade_id})
+    doc.pop("_id", None)
+    return doc
 
 
 @router.get("/fees/schedule")
@@ -290,7 +292,9 @@ async def update_form(fid: str, body: FormIn, p: Principal = Depends(need())):
         raise HTTPException(404, "Form not found")
     await r.update("lead_forms", {"id": fid}, {**body.model_dump(), "fields": _clean_fields(body.fields)})
     await audit(p, "crm.form.update", "lead_form", fid)
-    return await r.find_one("lead_forms", {"id": fid})
+    doc = await r.find_one("lead_forms", {"id": fid})
+    doc.pop("_id", None)
+    return doc
 
 
 @router.delete("/crm/forms/{fid}")
@@ -601,6 +605,8 @@ async def move(tid, a, to, by, note=""):
                                                      "$push": {"stage_history": {"stage": to, "at": now_iso(), "by": by, "note": note}}})
     if to in CLOSED and (a.get("offer") or {}).get("status") in ("Draft", "Sent"):
         await db.applicants.update_one({"id": a["id"]}, {"$set": {"offer.status": "Withdrawn"}})
+    if to in CLOSED and (a.get("payment") or {}).get("status") in ("Pending", "Failed"):
+        await db.applicants.update_one({"id": a["id"]}, {"$set": {"payment.status": "Cancelled"}})
     label = dict((k, l) for k, l, _ in STAGES).get(to) or CLOSED.get(to, to)
     await event(tid, a["id"], "stage", f"Moved to {label}{f' — {note}' if note else ''}", by)
     a["stage"] = to
@@ -951,7 +957,9 @@ async def _record_txn(tid, a, txn, by):
     pay["status"] = "Completed" if pay["paid"] >= pay["amount"] else ("Partial" if pay["paid"] > 0 else ("Failed" if txn["status"] in ("Failed", "Bounced") else "Pending"))
     await db.applicants.update_one({"id": a["id"]}, {"$set": {"payment": pay, "updated_at": now_iso()}})
     await event(tid, a["id"], "payment", f"{txn['mode']} Rs {txn['amount']} ({txn.get('reference', '')}) — {txn['status']}; payment {pay['status']}", by)
-    if pay["status"] == "Completed" and not a.get("student_id"):
+    if pay["status"] == "Completed" and a.get("status") != "open":
+        await event(tid, a["id"], "escalation", "Payment completed on a closed applicant — held for review, no student created", "System")
+    elif pay["status"] == "Completed" and not a.get("student_id"):
         await move(tid, a, "payment_received", "System", f"Rs {pay['paid']} received")
         await create_student(tid, a, by)
     return pay
@@ -960,6 +968,7 @@ async def _record_txn(tid, a, txn, by):
 @router.post("/crm/applicants/{aid}/payment/manual")
 async def manual_payment(aid: str, body: ManualPayIn, p: Principal = Depends(need(CRM_FEES))):
     a = await _get(p, aid)
+    _open(a)
     if not a.get("payment"):
         raise HTTPException(400, "Create the payment link first")
     if body.mode not in ("Bank transfer", "Cheque/DD", "Cash"):
@@ -1003,7 +1012,7 @@ async def public_pay(token: str):
 @router.post("/public/crm/pay/{token}/order")
 async def create_order(token: str):
     a = await db.applicants.find_one({"payment.token": token}, {"_id": 0})
-    if not a or a["payment"]["status"] in ("Completed", "Expired"):
+    if not a or a["payment"]["status"] in ("Completed", "Expired", "Cancelled") or a.get("status") != "open":
         raise HTTPException(400, "This payment link is not payable")
     c = _rzp()
     if not c:

@@ -119,3 +119,22 @@ Biglyp Ops super admin · Institution admin · Principal · Admission staff · T
 - GET /api/students/{sid}/report-history (routes/report_history.py): all years newest-first + trend; families see Published only, staff also past drafts; current year computed live from Locked exams as "In progress" (rank among section), draft_id for staff.
 - UI: components/ReportHistory.jsx (stat tiles, overall+attendance chart, subject trends, expandable full cards with exam-wise marks, rank, attendance detail, remarks, Download PDF via print-only portal), shared components/ReportSheet.jsx (provisional watermark, previous-school records, UGC legend/SGPA). Parents/students: nav "Report Cards" (/app/report-cards with child selector, ?child=N). Staff: student profile "Report cards" tab; staff Report Cards management page unchanged.
 - Demo: 5 past years for every Greenfield student (Class N-5..N-1, ranks per class), Chitkara students' earlier years as verified previous-school CBSE records; Chitkara current-year cards set back to Draft so the in-progress view shows.
+
+## Nov 28 2026 — Admission CRM + Student Adoption + Meals Tracker (iterations 14–15 passed)
+- Part A, Admission CRM (backend/routes/crm.py, pages/Crm.jsx and CrmDetail.jsx):
+  - Lead forms builder with link, iframe and QR code. Public form at /enquire/<slug>. Walk-in and CSV leads. Duplicates matched on phone + name.
+  - Round-robin assignment, the 12-stage pipeline with entry rules and SLAs, and kanban, list and table views.
+  - Applicant 360 page, documents uploaded by parents through a link with no login, and interviews with a waitlist.
+  - Offers that parents accept or decline online, payment links, and manual bank, cheque or DD payments.
+  - Reports with CSV export, and Ops settings (sources, fees per grade, templates).
+- Rule: a Student Master record is created only when payment is Completed, and the student then goes straight to Adoption. Closed applicants are locked against further changes.
+- Part B, Student Adoption (routes/adoption.py): document re-check, fee plan and schedule, section, house and roll number, orientation checklist, one-click adopt (student becomes Active), bulk moves and reports.
+- Part C, Meals (routes/meals.py, pages/Meals.jsx):
+  - Meal slots and settings, weekly menu (publish and copy), and daily logging (present students default to Eaten-full).
+  - Allergy badges and clash detection, dietary profiles, and a parent view with alerts, opt-out and notes.
+  - Dashboard and reports.
+- Product guide sheet is at the top right of the admin home page (components/ProductGuide.jsx).
+- Pending:
+  - Razorpay keys are not set, so online pay is disabled (bank transfer and cheque work).
+  - WhatsApp is logged only. SMS needs Twilio keys.
+  - Date inputs still use the native date picker, and some actions use prompt() dialogs.

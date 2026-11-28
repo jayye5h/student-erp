@@ -1,0 +1,44 @@
+{
+  "summary": "Iteration 15: retest of the iteration 14 fixes. All 8 requested items pass. (1) After withdrawn or lost, offer.status becomes Withdrawn and public accept returns 400. (2) For student_created and closed applicants, interview, interview/result, offer, offer/send and payment all return 400 and the state does not change. Re-generating an Accepted offer returns 400. Applicant 360 hides the interview, next-stage, close, offer and payment buttons for closed and student_created applicants, and still shows them for open ones. (3) A UTR already used on another applicant returns 400 'already recorded'. A payment after Completed returns 400. (4) These all return 400: interviews?start=bad, meals/log?day=bad, interview date 'notadate', followup due_at 'notadate', optout date 'bad', an unknown optout slot, and a duplicate optout. (5) A closed applicant's overdue follow-up leaves the dashboard list, and followups_due and overdue each drop by 1. (6) A teacher on /app/crm sees the 'crm-no-access' message. (7) Parent Meals for Myra shows 3 dish-clash items (Poha with peanuts, Peanut chikki, Paneer butter masala), and Aarav has 0. (8) On Today's Meals and parent Meals (dev server), there are no duplicate-key warnings and no span-inside-option warnings. New retest suite: 18 of 20 pass, and the 2 failures are new findings. Iteration 14 regression suite: 25 of 25 pass. Two new issues were found, and one of them is a HIGH-priority allergy safety issue in the kitchen view.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/crm/applicants/{aid}/payment/manual (also public pay order/verify and webhook via _record_txn)", "issue": "Gap left after fix (1)/(3). move() sets the offer to Withdrawn only when its status is Draft or Sent. Repro: the offer is Accepted, the payment link is created, the applicant is withdrawn, then accounts records a full manual payment. The API returns 200, the stage goes from withdrawn to student_created, and a Student Master record plus adoption are created for a withdrawn applicant. Fix: in manual_payment, create_order, verify_payment and the webhook, reject (or hold for review) when a.status != 'open'. Also mark payment.status as Cancelled when the applicant is closed. The 360 page still shows 'Send payment link' and 'Record payment' for such applicants.", "priority": "HIGH"},
+      {"endpoint": "GET /api/meals/log (allergen_clash)", "issue": "Allergy safety. The kitchen and teacher clash check uses an exact set intersection between dish allergens (for example 'Nuts') and the student's allergies (for example 'Peanuts', from health_allergies). So Myra, Krish, Sara and Bhavya (PEANUTS) are NOT flagged for 'Poha with peanuts (Nuts)' on 9-A breakfast on 23 Nov. Only students with an exact 'NUTS' tag get the 'serve alternative' warning. The parent view (Meals.jsx Dish) uses fuzzy substring matching and does flag them, so the parent sees a clash that the kitchen does not. Fix: use the same normalised or fuzzy matching on the backend (and in allergy-compliance reports), or map health allergens onto the meal allergen list.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/crm/interviews?days=99999999", "issue": "Returns 500 (date overflow in timedelta). Clamp days, for example to 1..92, or validate with Query(le=...)."},
+      {"endpoint": "_valid_date / meals optout date", "issue": "_valid_date checks only d[:10], so '2026-12-20xyz' is accepted and stored as is. Python 3.11 fromisoformat also accepts the basic format '20261209'. The optout was saved with date '20261209' (200) and will never match the kitchen's ISO date queries. Normalise with .isoformat() before storing."},
+      {"endpoint": "POST /api/meals/child/{sid}/optout", "issue": "When a 'lunch' optout exists, a new 'all' optout for the same day is still accepted (200), giving overlapping records. The duplicate check only looks for slot in [new_slot, 'all']."},
+      {"endpoint": "POST /api/meals/log", "issue": "body.date is not validated as a date. It is only string-compared with today."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Applicant 360 for a withdrawn applicant whose offer was already Accepted", "issue": "'Send payment link' and 'Record payment' are still shown because the offer stays Accepted. Tied to the backend HIGH issue above.", "affected_selectors": ["a360-paylink-btn", "a360-manual-btn"]}
+    ],
+    "design_issues": [
+      {"screen": "Applicant 360 (student_created)", "issues": ["Reassign, Edit profile and the document Received/Verified/Reject buttons are still active after the student is created (minor, optional)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter15_crm_meals_retest.py", "/app/backend/tests/test_iter14_crm_adoption_meals.py", "/app/test_reports/pytest/iter15_retest.xml", "/app/test_reports/pytest/iter15_regress_iter14.xml"],
+  "action_items": [
+    "Block manual, online and webhook payments (and student creation) when applicant.status != 'open'. Hide the paylink and Record payment buttons for closed applicants.",
+    "Fix the meals/log allergen_clash matching so it agrees with the parent view: Peanuts should match Nuts. Apply the same fix to the allergy-compliance report.",
+    "Clamp the days param on /crm/interviews (it returns 500 for huge values).",
+    "Store dates normalised (date.isoformat()) in _valid_date and optout, and reject trailing garbage.",
+    "Treat an 'all' optout as overlapping existing per-slot optouts."
+  ],
+  "critical_code_review_comments": [
+    "crm.py is 1206 lines and meals.py is 467. Consider splitting crm.py into leads, offer and payment modules.",
+    "UTR uniqueness compares the raw string, so 'utr123' and 'UTR123 ' (case or whitespace) slip through. Normalise with strip().upper().",
+    "The UTR check includes Bounced transactions, so a re-presented cheque with the same number is rejected. Decide whether that is intended."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter15_crm_meals_retest.py"],
+  "success_rate": {"backend": "90% (18/20 new; 25/25 iter14 regression)", "frontend": "100% of requested items"},
+  "seed_data_creation": "Created TEST_R15 applicants (plus 2 students and adoptions via the payment flow) and a few Myra optouts. All were deleted by id. 0 TEST_R15 left.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && python -m pytest tests/test_iter15_crm_meals_retest.py -p no:xdist -o addopts=''. It needs the class-level shared state, so run it serially. The two expected failures are test_withdrawn_after_accept_blocks_manual_payment and test_calendar_huge_days. Myra (9-A) has health_allergies Peanuts and Strawberries. The 2026-11-23 menu has Nuts dishes on Mon breakfast, Thu snack and Fri lunch. Today is 2026-11-28.",
+  "rca of the issue": "Withdrawn-then-paid: move() expires only Draft or Sent offers, and the payment paths (_record_txn callers) never check applicant.status. So an Accepted offer plus an existing payment link survives the close, and a Completed payment calls create_student, which moves the stage to student_created. Kitchen allergy miss: meals.py get_log uses set(dish allergens) & set(student allergies) as an exact match, while the health module records specific allergens ('Peanuts') and the menu uses category tags ('Nuts')."
+}
