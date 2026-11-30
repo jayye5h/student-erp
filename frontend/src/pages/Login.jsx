@@ -8,7 +8,7 @@ import { api, errMsg } from "@/lib/api";
 import { useAuth, homePath } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
 import { usePlayful } from "@/lib/theme";
-import { ART, SchoolLogo } from "@/components/Playful";
+import { ART, SchoolLogo, PERSONA, studentArt } from "@/components/Playful";
 import { KINDS, PRESETS as KIND_PRESETS, DEMO_PASSWORD, getKind, setKind as saveKind, kindFromType } from "@/lib/erpKind";
 
 const KIND_TABS = [["school", "School", School], ["college", "College / University", GraduationCap], ["coaching", "Coaching institute", Layers]];
@@ -71,7 +71,7 @@ export default function Login() {
           <img src={ART.sky} alt="" className="absolute inset-0 h-full w-full object-cover" />
           <Link to="/" className="relative z-10 flex items-center gap-2 text-sm text-white/80 hover:text-white" data-testid="login-back-link"><ArrowLeft className="h-4 w-4" /> Back to Biglyp {K.label}</Link>
           <div className="relative z-10"><SchoolLogo label={K.label} className="text-7xl" /><p className="mt-5 max-w-sm text-white/85">One login for admins, teachers, parents and students. Everyone goes straight to their own dashboard.</p></div>
-          <img src={ART.kid} alt="Cartoon student riding a flying pencil" className="playful-float relative z-10 -mb-4 w-[85%] max-w-xl self-start" />
+          <img src={PERSONA[studentArt(kind)].src} alt={PERSONA[studentArt(kind)].alt} data-testid={`login-art-${studentArt(kind)}`} className="playful-float relative z-10 -mb-4 max-h-[42vh] w-[80%] max-w-xl self-start object-contain" />
         </div>
       ) : (
       <div className="relative hidden overflow-hidden bg-[#1e1b4b] p-12 text-white lg:flex lg:flex-col lg:justify-between">

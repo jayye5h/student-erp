@@ -1,4 +1,4 @@
-import { BookOpenText, ArrowRight } from "lucide-react";
+import { BookOpenText, ArrowRight, Download } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
@@ -30,6 +30,10 @@ export default function ProductGuide() {
       <SheetTrigger asChild><Button variant="outline" data-testid="product-guide-btn"><BookOpenText className="mr-1.5 h-4 w-4" /> Product guide</Button></SheetTrigger>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl" data-testid="product-guide">
         <SheetHeader><SheetTitle>Biglyp ERP — product guide</SheetTitle></SheetHeader>
+        <a href="/docs/Biglyp-ERP-PRD.pdf" download="Biglyp-ERP-PRD.pdf" data-testid="prd-download-btn" className="mt-3 flex items-center gap-3 rounded-2xl border border-indigo-100 bg-indigo-50 p-3 text-sm transition-colors hover:bg-indigo-100">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-600 text-white"><Download className="h-4 w-4" /></span>
+          <span><b className="block text-[#1e1b4b]">Download detailed PRD (PDF)</b><span className="text-xs text-slate-500">All modules, sub-features, user flows, roles and screenshots</span></span>
+        </a>
         <p className="mt-1 text-xs text-slate-500">What each module does and how the modules connect.</p>
         <div className="mt-4 space-y-4">{MODULES.map(([name, tag, items]) => (
           <div key={name} className="rounded-xl border border-indigo-100 p-3">

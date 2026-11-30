@@ -110,7 +110,7 @@ function Courses({ courses, reload, manage }) {
 }
 
 export default function CoachingPage() {
-  const { has } = useAuth();
+  const { has, user } = useAuth();
   const manage = has("institution_admin", "principal");
   const { data: batches, mutate } = useApi("/coaching/batches");
   const { data: courses, mutate: reloadCourses } = useApi("/coaching/courses");
@@ -118,7 +118,7 @@ export default function CoachingPage() {
   const family = !has("institution_admin", "principal", "admission_staff", "teacher");
   return (
     <div>
-      <PageHeader eyebrow="Coaching" title={family ? "My batches" : "Courses & batches"} subtitle="Each batch has its own timing, teacher, seat limit, roster and attendance register."
+      <PageHeader hero={family} art="coaching" eyebrow="Coaching" title={family ? `Hi ${user?.name?.split(" ")[0]}, your batches` : "Courses & batches"} subtitle="Each batch has its own timing, teacher, seat limit, roster and attendance register."
         actions={manage && <NewBatch courses={courses} onDone={() => { mutate(); reloadCourses(); }} />} />
       <Tabs defaultValue="batches">
         {!family && <TabsList className="mb-4 bg-white p-1"><TabsTrigger value="batches" data-testid="coaching-tab-batches">Batches</TabsTrigger><TabsTrigger value="courses" data-testid="coaching-tab-courses">Courses</TabsTrigger></TabsList>}
