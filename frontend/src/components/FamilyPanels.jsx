@@ -3,7 +3,7 @@ import { CalendarRange, UserRound, CheckCircle2, Circle, Sparkles } from "lucide
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from "recharts";
 import { Panel, Empty, fmtDate } from "@/components/common";
 
-const barColor = (p) => (p >= 80 ? "#10b981" : p >= 60 ? "#4f46e5" : p >= 33 ? "#f59e0b" : "#ef4444");
+const barColor = (p) => (p >= 80 ? "#10b981" : p >= 60 ? "rgb(var(--ix-600))" : p >= 33 ? "#f59e0b" : "#ef4444");
 const nowHM = () => new Date().toTimeString().slice(0, 5);
 
 export function TodayTimetable({ c }) {

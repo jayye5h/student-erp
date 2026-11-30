@@ -54,7 +54,7 @@ export default function AdminDashboard() {
   const funnel = FUNNEL.map((s) => ({ stage: s.replace("Test/Interview", "Test"), n: data.funnel[s] || 0 }));
   return (
     <div>
-      <PageHeader eyebrow={user.tenant?.name} title={`Good day, ${user.name.split(" ")[0]}`} subtitle="Institution snapshot for today — attendance, admissions and academic progress." actions={<ProductGuide />} />
+      <PageHeader hero eyebrow={user.tenant?.name} title={`Good day, ${user.name.split(" ")[0]}`} subtitle="Institution snapshot for today — attendance, admissions and academic progress." actions={<ProductGuide />} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard testid="stat-students" label="Active students" value={data.students} icon={Users} hint={`${data.sections} sections`} />
         <StatCard testid="stat-attendance-today" label="Attendance today" value={rate != null ? `${rate}%` : "—"} icon={UserCheck} tone="emerald" hint={`${marked} marked · ${t.Absent || 0} absent`} />
@@ -67,12 +67,12 @@ export default function AdminDashboard() {
           <div className="h-52">
             <ResponsiveContainer>
               <AreaChart data={data.trend}>
-                <defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#4f46e5" stopOpacity={0.3} /><stop offset="100%" stopColor="#4f46e5" stopOpacity={0} /></linearGradient></defs>
+                <defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="rgb(var(--ix-600))" stopOpacity={0.3} /><stop offset="100%" stopColor="rgb(var(--ix-600))" stopOpacity={0} /></linearGradient></defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#eef0ff" />
                 <XAxis dataKey="date" tickFormatter={(d) => d.slice(5)} fontSize={11} />
                 <YAxis domain={[50, 100]} fontSize={11} />
                 <Tooltip />
-                <Area type="monotone" dataKey="rate" stroke="#4f46e5" strokeWidth={2} fill="url(#g1)" name="Attendance %" />
+                <Area type="monotone" dataKey="rate" stroke="rgb(var(--ix-600))" strokeWidth={2} fill="url(#g1)" name="Attendance %" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -88,7 +88,7 @@ export default function AdminDashboard() {
                 <XAxis dataKey="stage" fontSize={11} />
                 <YAxis allowDecimals={false} fontSize={11} />
                 <Tooltip />
-                <Bar dataKey="n" fill="#4f46e5" radius={[6, 6, 0, 0]} name="Applicants" />
+                <Bar dataKey="n" fill="rgb(var(--ix-600))" radius={[6, 6, 0, 0]} name="Applicants" />
               </BarChart>
             </ResponsiveContainer>
           </div>

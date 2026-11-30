@@ -1,3 +1,5 @@
+import { usePlayful } from "@/lib/theme";
+import { PlayfulHero } from "@/components/Playful";
 import { Loader2, Inbox } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -9,7 +11,9 @@ export function Loader({ full }) {
   );
 }
 
-export function PageHeader({ eyebrow, title, subtitle, actions }) {
+export function PageHeader({ eyebrow, title, subtitle, actions, hero, badge }) {
+  const playful = usePlayful();
+  if (hero && playful) return <PlayfulHero eyebrow={eyebrow} title={title} subtitle={subtitle} actions={actions} badge={badge} />;
   return (
     <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between fade-up">
       <div>

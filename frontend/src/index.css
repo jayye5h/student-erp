@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&family=JetBrains+Mono:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&family=JetBrains+Mono:wght@400;500&family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800&display=swap");
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -33,6 +33,17 @@
         --navy: #1e1b4b;
         --brand: #4f46e5;
         --highlight: #fde047;
+        --ix-50: 238 242 255;
+        --ix-100: 224 231 255;
+        --ix-200: 199 210 254;
+        --ix-300: 165 180 252;
+        --ix-400: 129 140 248;
+        --ix-500: 99 102 241;
+        --ix-600: 79 70 229;
+        --ix-700: 67 56 202;
+        --ix-800: 55 48 163;
+        --ix-900: 49 46 129;
+        --ix-950: 30 27 75;
     }
 }
 
@@ -118,3 +129,44 @@
 [data-debug-wrapper="true"] {
     display: contents !important;
 }
+
+/* Playful theme (toggle via ThemeSwitch) */
+[data-theme="playful"] {
+    --ix-50: 238 242 252;
+    --ix-100: 223 230 248;
+    --ix-200: 195 208 241;
+    --ix-300: 156 178 230;
+    --ix-400: 117 146 217;
+    --ix-500: 90 120 205;
+    --ix-600: 71 102 192;
+    --ix-700: 59 85 166;
+    --ix-800: 51 72 135;
+    --ix-900: 45 62 110;
+    --ix-950: 29 40 71;
+    --background: 226 64% 97%;
+    --foreground: 224 42% 22%;
+    --primary: 224 47% 52%;
+    --ring: 224 47% 52%;
+    --accent: 224 70% 95%;
+    --accent-foreground: 224 47% 40%;
+    --border: 224 50% 91%;
+    --radius: 0.9rem;
+    --navy: #2d3e6e;
+    --brand: #4766c0;
+}
+[data-theme="playful"] body { font-family: "Nunito", system-ui, sans-serif; }
+[data-theme="playful"] h1, [data-theme="playful"] h2, [data-theme="playful"] h3, [data-theme="playful"] h4, [data-theme="playful"] .font-display { font-family: "Fredoka", sans-serif; font-weight: 600; letter-spacing: 0; }
+[data-theme="playful"] .text-\[\#1e1b4b\] { color: #2d3e6e; }
+[data-theme="playful"] .bg-\[\#1e1b4b\] { background: linear-gradient(180deg, #5a78cd 0%, #4766c0 55%, #3b55a6 100%); }
+[data-theme="playful"] .bg-\[\#f6f7ff\], [data-theme="playful"] .bg-\[\#f3f4ff\] { background-color: #eef2fc; }
+[data-theme="playful"] .surface { border-radius: 1.25rem; border-color: #dfe6f8; box-shadow: 0 8px 24px -14px rgba(71, 102, 192, 0.35); }
+[data-theme="playful"] .app-main .rounded-xl { border-radius: 1rem; }
+[data-theme="playful"] .app-main .rounded-2xl, [data-theme="playful"] .app-main .rounded-3xl { border-radius: 1.25rem; }
+[data-theme="playful"] button.bg-indigo-600, [data-theme="playful"] a > button.bg-indigo-600 { border-radius: 9999px; background-image: linear-gradient(90deg, #4766c0, #5f80d4); box-shadow: 0 8px 16px -8px rgba(71, 102, 192, 0.7); }
+[data-theme="playful"] .eyebrow { border-color: #c3d0f1; color: #3b55a6; }
+[data-theme="playful"] .grad-text { background-image: linear-gradient(90deg, #4766c0, #0d9488); }
+[data-theme="playful"] .playful-line input { border-width: 0 0 2px 0; border-radius: 0; background: transparent; padding-left: 2px; box-shadow: none; }
+[data-theme="playful"] .playful-line input:focus { border-color: #4766c0; }
+.playful-float { animation: playfulFloat 5s ease-in-out infinite; }
+@keyframes playfulFloat { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-12px) rotate(1deg); } }
+@media (prefers-reduced-motion: reduce) { .playful-float { animation: none; } }

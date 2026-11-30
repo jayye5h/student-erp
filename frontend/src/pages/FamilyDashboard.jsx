@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { CalendarCheck, FileText, Bell, CalendarPlus, ClipboardList } from "lucide-react";
 import { useApi, api, errMsg } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { GradeRing } from "@/components/Playful";
 import { PageHeader, StatCard, Panel, Loader, Empty, StatusPill, Field, fmtDate, fmtDateTime } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -118,7 +119,8 @@ export default function FamilyDashboard() {
   return (
     <div>
       <BirthdayPopup />
-      <PageHeader eyebrow={isParent ? "Parent portal" : "Student portal"} title={`Welcome, ${user.name.split(" ")[0]}`}
+      <PageHeader hero eyebrow={isParent ? "Parent portal" : "Student portal"} title={`Welcome, ${user.name.split(" ")[0]}`}
+        badge={c && c.attendance?.percentage != null && <div className="flex items-center gap-3"><GradeRing pct={Math.round(c.attendance.percentage)} /><div className="text-sm leading-tight"><div className="text-white/80">{c.attendance.percentage >= 90 ? "You are Excellent," : "Keep it up,"}</div><div className="font-[Fredoka] text-lg font-semibold uppercase">{c.name} !!</div><div className="text-[11px] text-white/70">Attendance this year</div></div></div>}
         subtitle={isParent ? "Everything about your children at school, in one place." : "Your attendance, exams and results."} />
       {data.children.length === 0 ? <Empty text="No student is linked to your account yet. Please contact the school office." testid="no-children" /> : (
         <>

@@ -5,6 +5,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/Brand";
+import { usePlayful } from "@/lib/theme";
+import { ART, SchoolLogo } from "@/components/Playful";
 
 const HERO = "/img/hero-classroom.jpg";
 const HERO_2 = "/img/students-duo.jpg";
@@ -53,7 +55,38 @@ function Nav() {
   );
 }
 
+function PlayfulLandingHero() {
+  return (
+    <section className="relative isolate overflow-hidden bg-[#4766c0]" data-testid="hero-section">
+      <img src={ART.sky} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+      <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 pb-24 pt-16 sm:px-8 lg:grid-cols-12 lg:pt-20">
+        <div className="lg:col-span-6 fade-up text-white">
+          <SchoolLogo className="text-5xl" />
+          <h1 className="mt-6 text-4xl font-bold leading-[1.1] sm:text-5xl lg:text-6xl">Learning takes off when everyone is on board.</h1>
+          <p className="mt-5 max-w-xl text-base text-white/85 sm:text-lg">From the first admission enquiry to the final report card, Biglyp keeps one record per student, so admins, teachers and parents all work from the same live data.</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to="/login"><Button data-testid="hero-get-started-btn" className="h-12 rounded-full bg-[#fde047] px-7 text-base font-bold text-[#2d3e6e] hover:bg-yellow-300">Sign in to your portal <ArrowRight className="ml-2 h-4 w-4" /></Button></Link>
+            <a href="#modules"><Button data-testid="hero-explore-btn" variant="outline" className="h-12 rounded-full border-white/60 bg-white/10 px-7 text-base text-white hover:bg-white/20 hover:text-white">Explore modules</Button></a>
+          </div>
+          <div className="mt-8 flex flex-wrap gap-2" data-testid="hero-module-pills">
+            {HERO_PILLS.map((p) => <span key={p} className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold backdrop-blur">{p}</span>)}
+          </div>
+        </div>
+        <div className="relative lg:col-span-6">
+          <img src={ART.kid} alt="Cartoon student riding a flying pencil" className="playful-float mx-auto w-full max-w-xl" />
+          <div className="absolute bottom-2 right-4 flex items-center gap-3 rounded-2xl bg-white p-3 text-[#2d3e6e] shadow-xl">
+            <div className="grid h-12 w-12 place-items-center rounded-full border-4 border-amber-300 font-[Fredoka] text-sm font-bold">85%</div>
+            <div className="text-xs"><div className="font-bold">Grade A report card</div><div className="text-slate-500">Published to parents instantly</div></div>
+          </div>
+        </div>
+      </div>
+      <svg className="absolute bottom-0 left-0 w-full text-white" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden><path fill="currentColor" d="M0 60V30c150-30 330-30 520-6s360 20 480 0 160-14 200-6v42z" /></svg>
+    </section>
+  );
+}
+
 function Hero() {
+  if (usePlayful()) return <PlayfulLandingHero />;
   return (
     <section className="relative isolate overflow-hidden bg-[#1e1b4b]" data-testid="hero-section">
       <img src={HERO} alt="Students in uniform attentively listening in an Indian public school classroom" className="absolute inset-0 -z-20 h-full w-full object-cover" />
@@ -166,6 +199,7 @@ export default function Landing() {
       <Modules />
       <Portals />
       <AISection />
+      {usePlayful() && <img src={ART.doodle} alt="" className="mx-auto -mb-2 block w-full max-w-7xl" />}
       <footer className="border-t border-indigo-100">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-10 text-sm text-slate-500 sm:flex-row sm:items-center sm:px-8">
           <div className="flex items-center gap-3"><Wordmark /></div>

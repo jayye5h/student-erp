@@ -80,7 +80,7 @@ export function HealthPanel({ sid }) {
                 <XAxis dataKey="academic_year" fontSize={10} />
                 <YAxis yAxisId="h" fontSize={10} /><YAxis yAxisId="w" orientation="right" fontSize={10} />
                 <Tooltip />
-                <Line yAxisId="h" dataKey="height_cm" name="Height cm" stroke="#4f46e5" strokeWidth={2} />
+                <Line yAxisId="h" dataKey="height_cm" name="Height cm" stroke="rgb(var(--ix-600))" strokeWidth={2} />
                 <Line yAxisId="w" dataKey="weight_kg" name="Weight kg" stroke="#f59e0b" strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>

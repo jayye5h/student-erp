@@ -114,7 +114,7 @@ function Profile({ cfg, reload }) {
           <Select value={f.year_pattern || "April-March"} onValueChange={(v) => setF({ ...f, year_pattern: v })}><SelectTrigger data-testid="profile-year-pattern"><SelectValue /></SelectTrigger>
             <SelectContent>{["April-March", "June-May", "January-December", "Custom"].map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select>
         </Field>
-        <Field label="Brand colour"><div className="flex gap-2"><input type="color" value={f.brand_color || "#4f46e5"} onChange={(e) => setF({ ...f, brand_color: e.target.value })} className="h-10 w-12 rounded border" data-testid="profile-brand-color" /><Input value={f.brand_color || ""} onChange={(e) => setF({ ...f, brand_color: e.target.value })} placeholder="#4f46e5" /></div></Field>
+        <Field label="Brand colour"><div className="flex gap-2"><input type="color" value={f.brand_color || "rgb(var(--ix-600))"} onChange={(e) => setF({ ...f, brand_color: e.target.value })} className="h-10 w-12 rounded border" data-testid="profile-brand-color" /><Input value={f.brand_color || ""} onChange={(e) => setF({ ...f, brand_color: e.target.value })} placeholder="rgb(var(--ix-600))" /></div></Field>
         <Field label="Logo (PNG/JPG, under 300 KB)"><div className="flex items-center gap-2">{f.logo && <img src={f.logo} alt="logo" className="h-10 w-10 rounded border object-contain" data-testid="profile-logo-preview" />}<Input type="file" accept="image/png,image/jpeg" onChange={onLogo} data-testid="profile-logo-input" /></div></Field>
       </div>
       <Button data-testid="profile-save-btn" onClick={save} className="mt-5 bg-indigo-600"><Save className="mr-2 h-4 w-4" /> Save profile</Button>

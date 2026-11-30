@@ -17,7 +17,7 @@ export default function StaffHome() {
   const links = LINKS.filter((l) => !l.roles || has(...l.roles));
   return (
     <div>
-      <PageHeader eyebrow={(user.roles || []).map((r) => ROLE_LABEL[r]).join(" · ")} title={`Welcome, ${user.name.split(" ")[0]}`} subtitle="Your workspace at the institution." />
+      <PageHeader hero eyebrow={(user.roles || []).map((r) => ROLE_LABEL[r]).join(" · ")} title={`Welcome, ${user.name.split(" ")[0]}`} subtitle="Your workspace at the institution." />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="staff-home-links">
         {links.map((l) => (
           <Link key={l.to} to={l.to} className="lift surface flex items-center gap-3 p-4 text-sm font-semibold text-[#1e1b4b]" data-testid={`staff-link-${l.to.split("/").pop()}`}>

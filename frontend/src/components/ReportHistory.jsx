@@ -8,7 +8,7 @@ import { Panel, Empty, Loader } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import ReportSheet from "@/components/ReportSheet";
 
-const COLORS = ["#4f46e5", "#f59e0b", "#10b981", "#e11d48", "#0ea5e9", "#8b5cf6", "#64748b", "#14b8a6"];
+const COLORS = ["rgb(var(--ix-600))", "#f59e0b", "#10b981", "#e11d48", "#0ea5e9", "#8b5cf6", "#64748b", "#14b8a6"];
 
 function Delta({ now, prev }) {
   if (now == null || prev == null) return null;
@@ -102,7 +102,7 @@ export default function ReportHistory({ sid }) {
                 <CartesianGrid strokeDasharray="3 3" stroke="#eef0ff" /><XAxis dataKey="label" fontSize={11} /><YAxis domain={[0, 100]} fontSize={11} />
                 <Tooltip formatter={(v, n) => [`${v}%`, n]} labelFormatter={(l) => { const t = chartRows.find((x) => x.label === l); return t ? `${t.year} · ${t.class}${t.rank ? ` · rank ${t.rank}/${t.class_size}` : ""}${t.in_progress ? " (in progress)" : ""}` : l; }} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Line dataKey="overall" name="Overall %" stroke="#4f46e5" strokeWidth={3} dot={{ r: 4 }} />
+                <Line dataKey="overall" name="Overall %" stroke="rgb(var(--ix-600))" strokeWidth={3} dot={{ r: 4 }} />
                 <Line dataKey="attendance" name="Attendance %" stroke="#10b981" strokeWidth={2} strokeDasharray="5 4" />
               </LineChart>
             </ResponsiveContainer>

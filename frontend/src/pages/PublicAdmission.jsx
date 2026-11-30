@@ -112,7 +112,7 @@ export function PublicPay() {
     try {
       if (!(await loadRzp())) return toast.error("Couldn't load the payment window");
       const { data: o } = await api.post(`/public/crm/pay/${token}/order`);
-      new window.Razorpay({ key: o.key_id, order_id: o.order_id, amount: o.amount, currency: o.currency, name: o.name, description: o.description, prefill: o.prefill, theme: { color: "#4f46e5" },
+      new window.Razorpay({ key: o.key_id, order_id: o.order_id, amount: o.amount, currency: o.currency, name: o.name, description: o.description, prefill: o.prefill, theme: { color: "rgb(var(--ix-600))" },
         handler: async (resp) => { try { await api.post(`/public/crm/pay/${token}/verify`, resp); toast.success("Payment successful"); mutate(); } catch (e) { toast.error(errMsg(e)); } } }).open();
     } catch (e) { toast.error(errMsg(e)); }
   };

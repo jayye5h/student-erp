@@ -1,138 +1,182 @@
 {
-  "project_name": "BiglypEnroll ERP",
-  "brand": "Biglyp (360EDFIN Technologies)",
-  "app_type": "Multi-tenant Education Institute Management ERP & Marketing Platform",
-  "emotional_archetype": "ORGANIC_TRUST_AND_HIGH_PRECISION",
   "theme_strategy": {
-    "default_mode": "light",
-    "toggle_supported": true,
-    "rationale": "Education management apps require high daytime legibility, warmth for parents/students, and crisp high-contrast density for institution admins and teachers."
-  },
-  "typography": {
-    "heading_font": "Plus Jakarta Sans, Cabinet Grotesk, sans-serif",
-    "body_font": "Outfit, system-ui, sans-serif",
-    "mono_font": "JetBrains Mono, monospace",
-    "font_pairing_archetype": "The Soft Utility & Technical Precision",
-    "hierarchy": {
-      "h1_hero": "text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight",
-      "h2_section": "text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight",
-      "h3_subsection": "text-xl sm:text-2xl font-semibold tracking-normal",
-      "h4_card": "text-lg sm:text-xl font-medium tracking-normal",
-      "body": "text-sm sm:text-base leading-relaxed text-slate-700 dark:text-slate-300",
-      "caption": "text-xs font-mono uppercase tracking-widest text-slate-500 dark:text-slate-400"
-    },
-    "forbidden_fonts": ["Inter", "Space Grotesk"]
-  },
-  "colors": {
-    "palette": {
-      "primary": {
-        "main": "#0F172A",
-        "indigo_brand": "#3B82F6",
-        "emerald_accent": "#059669",
-        "amber_lead": "#D97706",
-        "violet_ai": "#7C3AED"
-      },
-      "neutral": {
-        "bg_light": "#F8FAFC",
-        "surface_light": "#FFFFFF",
-        "border_light": "#E2E8F0",
-        "text_main": "#0F172A",
-        "text_muted": "#64748B",
-        "bg_dark": "#0B0F17",
-        "surface_dark": "#1E293B",
-        "border_dark": "#334155"
-      },
-      "status": {
-        "present": "#10B981",
-        "absent": "#EF4444",
-        "late": "#F59E0B",
-        "leave": "#6366F1",
-        "ai_badge": "#8B5CF6"
+    "concept": "Dual Theme Engine (Classic vs Playful School ERP)",
+    "description": "Transforms the existing corporate Biglyp ERP into an educational wonderland inspired by modern mobile school apps. Playful theme uses a joyful Periwinkle & Royal Blue sky aesthetic, friendly rounded geometry, cartoon/doodle floating badges (flying pencil, planets, paper planes), 85% Grade A star ring badges, and clean contrast-safe typography, while preserving 100% of the underlying ERP functionality and testids.",
+    "activation_mechanism": "[data-theme=\"playful\"] attribute set on document.documentElement (<html>) toggled via a persistent comparison pill widget pinned at top right of every screen.",
+    "theme_switch_spec": {
+      "component": "ThemeSwitch",
+      "position": "fixed top-3 right-4 z-[9999]",
+      "options": ["Classic", "Playful"],
+      "storage_key": "erp_theme_preference",
+      "testids": {
+        "toggle_container": "theme-switcher",
+        "classic_button": "theme-btn-classic",
+        "playful_button": "theme-btn-playful"
       }
-    },
-    "contrast_rules": {
-      "normal_text_min_ratio": "4.5:1",
-      "large_text_min_ratio": "3:1",
-      "tinted_grey_rule": "Tint standard greys with slate blue (#0F172A / #F8FAFC) to maintain depth and warmth.",
-      "forbidden_colors": ["#1B93A4", "#7351B7"]
     }
   },
-  "layout_and_spacing": {
-    "grid_modes": {
-      "mode_a_tetris": "Used for Landing Page & Portfolio showcase (grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-6 md:gap-8)",
-      "mode_b_high_density": "Used for Dashboard & ERP Grids (grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6)"
+  "typography": {
+    "google_fonts_url": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@500;600;700&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap",
+    "playful_fonts": {
+      "display_heading": "\"Fredoka\", \"Plus Jakarta Sans\", sans-serif",
+      "subheading_accent": "\"Quicksand\", \"Plus Jakarta Sans\", sans-serif",
+      "body": "\"Plus Jakarta Sans\", system-ui, sans-serif",
+      "numbers_stats": "\"Fredoka\", \"Plus Jakarta Sans\", sans-serif",
+      "mono": "\"JetBrains Mono\", monospace"
     },
-    "spacing_scale": "Tailwind p-4, p-6, p-8, p-12 with mandatory internal padding for container cards to prevent text collision.",
-    "container_rules": "All main section containers must have horizontal padding (px-4 sm:px-6 lg:px-8) and direct child responsiveness."
+    "hierarchy": {
+      "h1_hero": "text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight",
+      "h2_section": "text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight",
+      "h3_card_header": "text-xl sm:text-2xl font-bold",
+      "h4_widget_header": "text-lg sm:text-xl font-bold",
+      "body_base": "text-sm sm:text-base leading-relaxed",
+      "eyebrow_label": "text-[11px] font-bold uppercase tracking-[0.16em]"
+    }
   },
-  "surface_strategies": {
-    "header_nav": "Crystal Glassmorphism (backdrop-blur-xl bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/50 dark:border-slate-800/50 z-50 sticky top-0)",
-    "dashboard_cards": "Flat solid rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm hover:shadow-md transition-shadow duration-200",
-    "ai_query_box": "Gradient subtle ring (ring-2 ring-violet-500/20 bg-gradient-to-r from-violet-500/5 via-indigo-500/5 to-emerald-500/5 border border-violet-200 dark:border-violet-900/50)",
-    "report_card_preview": "Clean CBSE-Style Printable Container (bg-white text-slate-900 p-8 border-2 border-slate-900 shadow-xl print:shadow-none)"
-  },
-  "component_strategy": {
-    "file_extension": ".js / .jsx (React JavaScript)",
-    "shadcn_components": [
-      "Dialog / Modal",
-      "DropdownMenu",
-      "Select",
-      "Tabs",
-      "Table",
-      "Calendar / DatePicker (react-day-picker)",
-      "Badge",
-      "Avatar",
-      "Accordion",
-      "Progress",
-      "Switch",
-      "Sonner (Toast Notifications)"
-    ],
-    "custom_components": [
-      "Admissions Lead Kanban Board",
-      "Student 360 Timeline Profile",
-      "Attendance Marking Interactive Grid",
-      "CBSE Grade Sheet Report Card Generator",
-      "Claude Opus 4.6 AI Natural Language Query Console",
-      "Multi-tenant Portal Role Switcher"
-    ],
-    "charts": "Recharts / Shadcn Chart Components (Fee collection trends, attendance heatmaps, AI lead conversion funnel)"
-  },
-  "motion_and_interactions": {
-    "libraries": ["framer-motion"],
-    "micro_interactions": {
-      "button_hover": "hover:-translate-y-0.5 transition-transform duration-150 active:translate-y-0",
-      "card_hover": "hover:border-indigo-500/40 transition-colors duration-200",
-      "tab_switch": "framer-motion layoutId indicator animation"
+  "color_palette": {
+    "archetype": "Playful Scholastic & Vibrant Sky (Archetype 6 / Archetype 3 Fusion)",
+    "primary_royal_sky": "#2563EB",
+    "periwinkle_sky": "#4F46E5",
+    "indigo_remapped_scale": {
+      "50": "#EEF2FF",
+      "100": "#E0E7FF",
+      "200": "#C7D2FE",
+      "300": "#93C5FD",
+      "400": "#60A5FA",
+      "500": "#3B82F6",
+      "600": "#2563EB",
+      "700": "#1D4ED8",
+      "800": "#1E40AF",
+      "900": "#1E3A8A",
+      "950": "#172554"
     },
-    "accessibility": "Respect prefers-reduced-motion and include aria-hidden on decorative icons."
+    "surface_colors": {
+      "body_bg": "#F4F7FF",
+      "card_bg": "#FFFFFF",
+      "card_border": "#E2E8F0",
+      "card_border_highlight": "#BFDBFE",
+      "accent_yellow_pencil": "#FACC15",
+      "accent_emerald_badge": "#10B981",
+      "accent_teal_wave": "#0D9488",
+      "accent_rose_alert": "#F43F5E",
+      "accent_orange_peach": "#FB923C",
+      "text_dark_navy": "#0F172A",
+      "text_muted": "#64748B"
+    },
+    "playful_css_variables": {
+      "--background": "222 100% 98%",
+      "--foreground": "222 47% 11%",
+      "--card": "0 0% 100%",
+      "--card-foreground": "222 47% 11%",
+      "--popover": "0 0% 100%",
+      "--popover-foreground": "222 47% 11%",
+      "--primary": "221 83% 53%",
+      "--primary-foreground": "0 0% 100%",
+      "--secondary": "217 91% 95%",
+      "--secondary-foreground": "221 83% 40%",
+      "--muted": "217 60% 96%",
+      "--muted-foreground": "215 16% 47%",
+      "--accent": "214 95% 93%",
+      "--accent-foreground": "221 83% 40%",
+      "--border": "214 32% 91%",
+      "--input": "214 32% 91%",
+      "--ring": "221 83% 53%",
+      "--radius": "1rem",
+      "--navy": "#1E3A8A",
+      "--brand": "#2563EB",
+      "--highlight": "#FDE047"
+    }
   },
-  "image_urls": {
-    "hero_students": "https://images.unsplash.com/photo-1719159381916-062fa9f435a6?crop=entropy&cs=srgb&fm=jpg&q=85",
-    "classroom_learning": "https://images.pexels.com/photos/35551059/pexels-photo-35551059.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
-    "student_uniform": "https://images.pexels.com/photos/10638233/pexels-photo-10638233.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
-    "studying_desk": "https://images.unsplash.com/photo-1692269725911-87697c558be1?crop=entropy&cs=srgb&fm=jpg&q=85",
-    "boys_learning": "https://images.unsplash.com/photo-1692269725827-699e04a11cdf?crop=entropy&cs=srgb&fm=jpg&q=85"
+  "ui_styling_specs": {
+    "buttons": {
+      "primary": "rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 text-white font-bold px-6 py-2.5 shadow-[0_8px_20px_-4px_rgba(37,99,235,0.4)] hover:shadow-[0_12px_24px_-4px_rgba(37,99,235,0.5)] hover:-translate-y-0.5 active:translate-y-0 transition-all",
+      "outline": "rounded-full border-2 border-blue-200 bg-white/90 text-blue-700 font-semibold px-5 py-2 hover:bg-blue-50 hover:border-blue-400 transition-all",
+      "pill_action": "rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider"
+    },
+    "inputs": {
+      "style": "rounded-2xl border-2 border-blue-100 bg-blue-50/30 px-4 py-2.5 text-slate-800 placeholder:text-blue-300 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100 transition-all shadow-inner",
+      "underline_variant": "border-0 border-b-2 border-blue-200 bg-transparent rounded-none px-1 py-2 focus:border-blue-600 focus:ring-0"
+    },
+    "cards_and_surfaces": {
+      "standard": "rounded-3xl border border-blue-100/80 bg-white p-6 shadow-[0_4px_24px_-6px_rgba(37,99,235,0.08)] transition-all hover:shadow-[0_12px_32px_-8px_rgba(37,99,235,0.14)]",
+      "interactive": "rounded-3xl border border-blue-100/90 bg-white p-6 hover:-translate-y-1 hover:border-blue-300 transition-all",
+      "hero_card": "rounded-[2.5rem] bg-gradient-to-br from-blue-600 via-indigo-600 to-sky-500 p-8 text-white shadow-[0_16px_40px_-10px_rgba(37,99,235,0.45)] relative overflow-hidden"
+    },
+    "badges_and_chips": {
+      "grade_ring": "relative flex flex-col items-center justify-center h-24 w-24 rounded-full border-4 border-amber-400 bg-gradient-to-tr from-amber-50 to-yellow-100 shadow-[0_4px_16px_rgba(250,204,21,0.4)]",
+      "pill_status": "rounded-full px-3 py-1 text-xs font-bold"
+    }
   },
-  "testing_attributes": {
-    "rule": "All interactive buttons, inputs, links, tabs, role switches, kanban cards, and report card triggers MUST include `data-testid` attributes in kebab-case format.",
-    "examples": [
-      "data-testid=\"role-login-google-btn\"",
-      "data-testid=\"portal-switch-teacher-btn\"",
-      "data-testid=\"attendance-grid-mark-present-101\"",
-      "data-testid=\"ai-query-input-box\"",
-      "data-testid=\"generate-cbse-report-card-btn\""
-    ]
+  "screen_layouts": {
+    "login_page": {
+      "desktop_layout": "Split 50/50 desktop view with playful theme enhancements.",
+      "left_column": {
+        "background": "Sky/Royal blue gradient (from-blue-600 via-indigo-600 to-sky-600) with animated floating doodles (Paper Plane SVG, Flying Pencil Boy, Saturn Ring Planet, Sparkle stars).",
+        "brand_identity": "'School ERP' in bold rounded dynamic font with yellow highlight underline.",
+        "headline": "'One login. Every role. Let’s learn together!'",
+        "badge": "Encrypted School Cloud · Isolated Data"
+      },
+      "right_column": {
+        "card_wrapper": "Warm white card with extra generous 28px padding and large top radius (rounded-t-[3rem] or rounded-3xl), subtle playful drop-shadow.",
+        "header": "'Hi Student / Sign in to continue' with playful avatar waving doodle.",
+        "role_tabs": "Chunky pill selectors for School/College/Coaching with soft cartoon borders.",
+        "submit_button": "Pill shaped gradient 'SIGN IN →' button with glowing blue shadow."
+      }
+    },
+    "dashboard_home": {
+      "hero_banner": {
+        "title": "'Good Day, {FirstName}! 🚀 Ready for Class?'",
+        "subtitle": "Today's campus live snapshot: Attendance, Academics, & Fun milestones.",
+        "graphic_elements": "Flying pencil SVG illustration, 85% Grade A badge preview, quick attendance meter.",
+        "action_chips": ["Mark Attendance", "Publish Remarks", "View Datesheet", "Parent Connect"]
+      },
+      "student_family_banner": {
+        "grade_badge": "Grade A ring badge with star icon: 'You are Excellent, {StudentName}!!'",
+        "subjects_preview": "Subject cards with light-blue and light-green column bands matching the reference screenshot.",
+        "action_cta": "Download Report Card (PDF)"
+      },
+      "stat_cards": "Chunky rounded-2xl cards with colored bubble icon backgrounds and bold Fredoka counters."
+    },
+    "sidebar_app_shell": {
+      "background": "In playful theme, sidebar uses rich navy/royal gradient (bg-gradient-to-b from-[#172554] to-[#1E3A8A]) with rounded active link tabs (pill active indicator, soft cyan hover).",
+      "tenant_badge": "Rounded-2xl border border-white/20 bg-white/10 backdrop-blur-md p-3.5 with institutional crest.",
+      "session_picker": "Chunky rounded-xl select dropdown with crisp white contrast."
+    },
+    "landing_page": {
+      "hero": {
+        "headline": "The Joyful School ERP Loved by Teachers, Parents & Kids.",
+        "subtitle": "From admissions to Grade-A report cards, Biglyp connects every classroom with live attendance, smart AI remarks, and a smile.",
+        "decorative_doodles": "Floating yellow pencil, paper airplane flying path, notebook stars, cartoon rocket.",
+        "cta_buttons": "Chunky yellow 'Sign in to your portal →' + Glassmorphic 'Explore modules'"
+      },
+      "module_cards": "Playful card layout with rounded-3xl borders, pastel icons, and vibrant hover lifts."
+    },
+    "report_card_redesign": {
+      "header_badge": "Circular 85% Grade A star badge with 'You are Excellent!' commendation banner.",
+      "table_styling": "Alternate row column bands: Soft Sky Blue (#EFF6FF) for Core Subjects, Soft Mint Green (#F0FDF4) for Electives.",
+      "download_btn": "Deep Royal Blue pill button 'DOWNLOAD PDF ↓'",
+      "decorative_footer": "Teal wave divider with school pencil/leaf doodle accents at the base."
+    }
   },
-  "instructions_to_main_agent": [
-    "Build a unified landing page with quick role-based portal switching and instant demo logins for Super Admin, Institution Admin, Teacher, Parent, and Student.",
-    "Implement Institution Setup module (campuses, academic years, grades, sections, subjects, teacher mappings).",
-    "Implement Admissions Lead Pipeline with Kanban board, stage drag/drop, AI lead score (Claude Opus 4.6 engine visual indicator), applicant 360 view, and offer/enrollment workflow.",
-    "Implement Student 360 Profile view with academic year selector, visual timeline, past school records, and attendance history.",
-    "Implement Attendance Marking Grid (Present/Absent/Late/Leave), leave approval workflow, and chronic absentee automated alert badges.",
-    "Implement Exams setup, marks entry matrix grid, and printable CBSE-style report cards with AI remarks generated by Claude Opus 4.6.",
-    "Implement AI Natural Language Query Box ('Show me chronic absentees in Class 10-A this month') with interactive simulated AI response stream.",
-    "Implement Notification Log and System Audit Log for compliance.",
-    "Strictly follow JavaScript (.js/.jsx) React components format.",
-    "Use sonner for notifications via import from components/ui/sonner."
-  ]
+  "svg_doodle_assets": {
+    "flying_pencil_boy": "<svg viewBox='0 0 120 120' className='h-24 w-24 drop-shadow-lg' fill='none' xmlns='http://www.w3.org/2000/svg'><path d='M25 85 L95 25 L105 35 L35 95 Z' fill='#FACC15' stroke='#CA8A04' strokeWidth='2.5'/><path d='M25 85 L15 100 L35 95 Z' fill='#FDBA74' stroke='#EA580C' strokeWidth='2'/><path d='M15 100 L18 94 L22 98 Z' fill='#1E293B'/><path d='M85 15 C95 20 95 30 85 35' stroke='#38BDF8' strokeWidth='2' strokeDasharray='3 3'/><circle cx='60' cy='35' r='14' fill='#FED7AA' stroke='#EA580C' strokeWidth='2'/><path d='M52 28 Q60 16 68 28' fill='#1E293B'/><circle cx='56' cy='34' r='2' fill='#1E293B'/><circle cx='64' cy='34' r='2' fill='#1E293B'/><path d='M58 40 Q60 43 62 40' stroke='#EA580C' strokeWidth='2' strokeLinecap='round'/><path d='M50 48 C45 60 75 60 70 48 Z' fill='#3B82F6'/></svg>",
+    "saturn_planet": "<svg viewBox='0 0 80 80' className='h-16 w-16' fill='none' xmlns='http://www.w3.org/2000/svg'><circle cx='40' cy='40' r='20' fill='#F472B6'/><ellipse cx='40' cy='40' rx='36' ry='10' stroke='#FDE047' strokeWidth='3.5' transform='rotate(-25 40 40)' fill='none'/></svg>",
+    "paper_plane": "<svg viewBox='0 0 60 60' className='h-12 w-12 text-white' fill='none' xmlns='http://www.w3.org/2000/svg'><path d='M10 30 L50 12 L35 48 L28 35 Z' fill='white' fillOpacity='0.9' stroke='#38BDF8' strokeWidth='1.5'/><path d='M50 12 L28 35' stroke='#0284C7' strokeWidth='1.5'/><path d='M6 35 Q12 42 22 38' stroke='#93C5FD' strokeWidth='2' strokeDasharray='3 3'/></svg>",
+    "grade_a_star_badge": "<svg viewBox='0 0 100 100' className='h-20 w-20' fill='none' xmlns='http://www.w3.org/2000/svg'><circle cx='50' cy='50' r='42' stroke='#F59E0B' strokeWidth='6' fill='#FEF3C7'/><path d='M50 20 L54 32 L66 32 L56 40 L60 52 L50 44 L40 52 L44 40 L34 32 L46 32 Z' fill='#F59E0B'/><text x='50' y='72' textAnchor='middle' fontSize='16' fontWeight='bold' fill='#B45309' fontFamily='Fredoka, sans-serif'>GRADE A</text></svg>"
+  },
+  "implementation_instructions": {
+    "step_1_theme_context": "Add ThemeContext or root state in App.js or a dedicated ThemeProvider. Provide currentTheme ('classic' | 'playful') and toggleTheme(). Read/write from localStorage.",
+    "step_2_theme_switcher_pill": "Inject a floating pill `<div data-testid='theme-switcher'>` fixed at top-right with buttons for 'Classic' (data-testid='theme-btn-classic') and 'Playful' (data-testid='theme-btn-playful').",
+    "step_3_css_overrides": "In index.css, add `[data-theme=\"playful\"]` rules that remap font families to Fredoka/Quicksand/Plus Jakarta Sans, update CSS variables (--background, --primary, --radius to 1rem), restyle .surface to smooth rounded-3xl cards with blue glow, and enhance buttons and inputs.",
+    "step_4_login_page": "Check theme; in 'playful' mode, display the split screen with flying pencil & planets illustration header, 'Hi Student / Sign in to continue' rounded white sheet, and gradient pill sign-in button.",
+    "step_5_dashboard_home": "In 'playful' mode, render the playful welcome hero banner with flying pencil doodle and quick action pills. For student/family, include the 85% Grade A badge and subject table bands.",
+    "step_6_report_cards": "In ReportSheet.jsx, when data-theme is playful, show the 85% Grade A ring badge, alternating sky/mint subject table bands, and teal wave footer accents.",
+    "step_7_landing_page": "In Landing.jsx, wrap hero with playful doodles, yellow highlight badges, and cheerful rounded buttons when playful mode is active."
+  },
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
+    "preservation": "NEVER break or remove any existing testids (data-testid attributes). Always retain them even when switching theme.",
+    "contrast": "Ensure all text meets WCAG AA standards. On blue/indigo buttons, use pure white bold text. On playful light blue cards, use dark slate (#0F172A) text.",
+    "transitions": "Use specific transition properties like `transition: color 0.2s ease, background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease`. NEVER use `transition: all`.",
+    "responsiveness": "Ensure the login screen stacks cleanly on mobile, and the theme switcher remains accessible without obscuring essential actions."
+  }
 }

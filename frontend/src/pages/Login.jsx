@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2, ShieldCheck, Building2, Users, School, GraduationCap, Layers } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, ShieldCheck, Building2, Users, School, GraduationCap, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, errMsg } from "@/lib/api";
 import { useAuth, homePath } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
+import { usePlayful } from "@/lib/theme";
+import { ART, SchoolLogo } from "@/components/Playful";
 import { KINDS, PRESETS as KIND_PRESETS, DEMO_PASSWORD, getKind, setKind as saveKind, kindFromType } from "@/lib/erpKind";
 
 const KIND_TABS = [["school", "School", School], ["college", "College / University", GraduationCap], ["coaching", "Coaching institute", Layers]];
@@ -19,6 +21,7 @@ export default function Login() {
   const [email, setEmail] = useState(KIND_PRESETS[getKind()].staff);
   const [password, setPassword] = useState(DEMO_PASSWORD);
   const K = KINDS[kind];
+  const playful = usePlayful();
   const pick = (m, k = kind) => {
     setMode(m);
     setEmail(KIND_PRESETS[k][m]);
@@ -63,6 +66,14 @@ export default function Login() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
+      {playful ? (
+        <div className="relative hidden overflow-hidden bg-[#4766c0] p-12 text-white lg:flex lg:flex-col lg:justify-between" data-testid="login-art-pane">
+          <img src={ART.sky} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <Link to="/" className="relative z-10 flex items-center gap-2 text-sm text-white/80 hover:text-white" data-testid="login-back-link"><ArrowLeft className="h-4 w-4" /> Back to Biglyp {K.label}</Link>
+          <div className="relative z-10"><SchoolLogo label={K.label} className="text-7xl" /><p className="mt-5 max-w-sm text-white/85">One login for admins, teachers, parents and students. Everyone goes straight to their own dashboard.</p></div>
+          <img src={ART.kid} alt="Cartoon student riding a flying pencil" className="playful-float relative z-10 -mb-4 w-[85%] max-w-xl self-start" />
+        </div>
+      ) : (
       <div className="relative hidden overflow-hidden bg-[#1e1b4b] p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-indigo-500/30 blur-3xl" />
         <div className="absolute -bottom-32 left-10 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl" />
@@ -80,12 +91,14 @@ export default function Login() {
           <ShieldCheck className="h-4 w-4" /> Accounts are created by your institution. Data stays isolated per institution.
         </div>
       </div>
+      )}
 
-      <div className="flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-sm fade-up">
+      <div className={`relative flex items-center justify-center px-6 py-12 ${playful ? "overflow-hidden pb-40" : ""}`}>
+        {playful && <img src={ART.doodle} alt="" className="pointer-events-none absolute bottom-0 left-0 w-full opacity-90" />}
+        <div className={`relative w-full max-w-sm fade-up ${playful ? "playful-line" : ""}`}>
           <div className="mb-8 lg:hidden"><Wordmark size={40} label={K.label} /></div>
-          <h1 className="text-3xl font-extrabold text-[#1e1b4b]" data-testid="login-title">Sign in to {K.label}</h1>
-          <p className="mt-1 text-sm text-slate-500">Pick your institution type, then how you're signing in.</p>
+          <h1 className="text-3xl font-extrabold text-[#1e1b4b]" data-testid="login-title">{playful ? `Hi ${mode === "student" ? "Student" : mode === "parent" ? "Parent" : "there"}` : `Sign in to ${K.label}`}</h1>
+          <p className="mt-1 text-sm text-slate-500">{playful ? `Sign in to continue to ${K.label}` : "Pick your institution type, then how you're signing in."}</p>
 
           <div className="mt-5 grid grid-cols-3 gap-1.5" role="radiogroup" data-testid="login-kind">
             {KIND_TABS.map(([k, l, Icon]) => (
@@ -130,7 +143,7 @@ export default function Login() {
             <Input data-testid="login-password-input" type="password" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 rounded-xl" />
             {error && <div data-testid="login-error" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
             <Button data-testid="login-submit-btn" disabled={busy} className="h-11 rounded-xl bg-indigo-600 font-semibold hover:bg-indigo-700">
-              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Sign in
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {playful ? <span className="flex w-full items-center justify-between tracking-wider">SIGN IN <ArrowRight className="h-4 w-4" /></span> : "Sign in"}
             </Button>
           </form>
           <p className="mt-6 text-xs text-slate-400">Forgot your password? Ask your institution admin to reset it.</p>

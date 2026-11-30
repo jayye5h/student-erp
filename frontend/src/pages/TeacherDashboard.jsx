@@ -12,7 +12,7 @@ export default function TeacherDashboard() {
   const pending = data.sections.filter((s) => s.is_class_teacher && !s.marked_today);
   return (
     <div>
-      <PageHeader eyebrow="Teacher portal" title={`Hello, ${user.name.split(" ")[0]}`} subtitle="Your classes, today's attendance and pending actions." />
+      <PageHeader hero eyebrow="Teacher portal" title={`Hello, ${user.name.split(" ")[0]}`} subtitle="Your classes, today's attendance and pending actions." />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard testid="stat-my-sections" label="My sections" value={data.sections.length} icon={CalendarCheck} />
         <StatCard testid="stat-pending-attendance" label="Attendance pending" value={pending.length} icon={Circle} tone="amber" hint="as class teacher" />
