@@ -60,6 +60,7 @@ function PlayfulLandingHero() {
   return (
     <section className="relative isolate overflow-hidden bg-[#4766c0]" data-testid="hero-section">
       <img src={ART.sky} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+      <div className="absolute inset-0 -z-10 bg-[#4766c0]/85 lg:bg-transparent lg:bg-gradient-to-r lg:from-[#4766c0] lg:via-[#4766c0]/80 lg:to-transparent" data-testid="hero-text-scrim" />
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 pb-24 pt-16 sm:px-8 lg:grid-cols-12 lg:pt-20">
         <div className="lg:col-span-6 fade-up text-white">
           <SchoolLogo className="text-5xl" />
