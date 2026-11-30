@@ -118,7 +118,7 @@ export default function CoachingPage() {
   const family = !has("institution_admin", "principal", "admission_staff", "teacher");
   return (
     <div>
-      <PageHeader hero={family} art="coaching" eyebrow="Coaching" title={family ? `Hi ${user?.name?.split(" ")[0]}, your batches` : "Courses & batches"} subtitle="Each batch has its own timing, teacher, seat limit, roster and attendance register."
+      <PageHeader hero={family} art="coaching" eyebrow="Coaching" title={family ? `Hi ${user?.name?.split(" ")[0]}, your batches` : "Courses & batches"} subtitle={family ? "Your classes, timings, teachers and attendance — keep the streak going." : "Each batch has its own timing, teacher, seat limit, roster and attendance register."}
         actions={manage && <NewBatch courses={courses} onDone={() => { mutate(); reloadCourses(); }} />} />
       <Tabs defaultValue="batches">
         {!family && <TabsList className="mb-4 bg-white p-1"><TabsTrigger value="batches" data-testid="coaching-tab-batches">Batches</TabsTrigger><TabsTrigger value="courses" data-testid="coaching-tab-courses">Courses</TabsTrigger></TabsList>}

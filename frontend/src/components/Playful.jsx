@@ -25,8 +25,8 @@ export function PlayfulHero({ eyebrow, title, subtitle, actions, badge, art = "p
     <div className="relative mb-5 overflow-hidden rounded-[1.75rem] bg-[#4766c0] text-white shadow-[0_18px_40px_-18px_rgba(71,102,192,0.7)] fade-up" data-testid="playful-hero">
       <img src={ART.sky} alt="" className="absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-r from-[#4766c0] via-[#4766c0]/70 to-transparent" />
-      <div className="pointer-events-none absolute inset-y-3 right-6 hidden items-center md:flex"><img src={P.src} alt={P.alt} data-testid={`playful-hero-art-${PERSONA[art] ? art : "pro"}`} className={`h-full object-contain ${kid ? "playful-float max-h-48" : "max-h-44 self-end"}`} /></div>
-      <div className="relative flex min-h-[12rem] flex-col justify-center gap-3 px-6 pb-11 pt-7 sm:px-9 md:max-w-[62%]">
+      <div className="pointer-events-none absolute inset-y-5 right-6 hidden items-center md:flex"><img src={P.src} alt={P.alt} data-testid={`playful-hero-art-${PERSONA[art] ? art : "pro"}`} className={`h-full object-contain ${kid ? "playful-float max-h-48" : "max-h-44 self-end"}`} /></div>
+      <div className="relative flex min-h-[13rem] flex-col justify-center gap-3 px-6 pb-11 pt-7 sm:px-9 md:max-w-[62%]">
         {eyebrow && <div className="w-fit rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] backdrop-blur">{eyebrow}</div>}
         <h1 data-testid="page-title" className="font-[Fredoka] text-3xl font-semibold leading-tight sm:text-4xl">{title}</h1>
         {subtitle && <p className="max-w-xl text-sm text-white/85">{subtitle}</p>}

@@ -154,3 +154,7 @@ Biglyp Ops super admin · Institution admin · Principal · Admission staff · T
   - Playful report card: 85% ring and subject table bands.
   - Remove one theme after comparison.
 - Nov 30 2026 fix (iteration 17 passed): staff and admin dashboard heroes use the professional illustration (public/playful/professional.webp). Parent and student heroes keep the kid art (PageHeader art="kid"). The landing hero has a text scrim below lg, so the headline stays readable over the clouds on tablets.
+- Nov 30 2026 (iteration 18 passed):
+  - The Product guide has a "Download detailed PRD (PDF)" button linking to /docs/Biglyp-ERP-PRD.pdf (27 pages, with screenshots).
+  - Regenerate it with `python3 backend/scripts/build_prd.py`. Screenshots are stored in memory/prd_shots.
+  - Personas by audience: school uses the kid art, college a university student, coaching an exam aspirant (login + student/parent heroes), and staff the professional art.

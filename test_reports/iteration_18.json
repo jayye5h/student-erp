@@ -1,0 +1,20 @@
+{
+  "summary": "Frontend-only test of (1) PRD download in the Product guide and (2) persona art for each audience on the login page and the student/parent dashboards. All requested checks passed (100%). PDF: GET /docs/Biglyp-ERP-PRD.pdf returns 200, application/pdf, 1,746,758 bytes, %PDF-1.4, about 27 pages and about 94 image refs. Admin product-guide-btn opens the sheet. prd-download-btn has href=/docs/Biglyp-ERP-PRD.pdf and download=Biglyp-ERP-PRD.pdf, and clicking it downloads the 1,746,758-byte file. Playful /login: the image switches between login-art-kid, login-art-college and login-art-coaching as the kind tabs change, and every image loads (naturalWidth>0). Hero art per user: student and parent @chitkara get college art. Student and parent @apex land on /app/coaching with coaching art; titles are 'Hi Aditya, your batches' and 'Hi Sunita, your batches'. Student and parent @greenfield get kid art. admin@greenfield, teacher@greenfield and admin@chitkara get pro art. Classic theme: no playful-hero and no persona images on the dashboard or login, and the coaching title reads 'Hi Aditya, your batches', which the brief allows.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Coaching family hero (/app/coaching, playful)", "issues": ["The hero is short (192px) and has no grade ring, so the aspirant art is only about 216x172px. Its top (y=18) sits above the hero's top edge (y=20), so the head is slightly clipped and the character reads as small in the far right corner. Consider a larger hero height or a min-height for the coaching hero.", "The subtitle 'Each batch has its own timing, teacher, seat limit, roster and attendance register.' is admin copy shown to students and parents. Consider family-specific copy."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": ["Optional polish: give the coaching family hero more height so the aspirant art is not clipped or tiny, and use student/parent-friendly subtitle copy."],
+  "critical_code_review_comments": ["Coaching.jsx passes art='coaching' whatever the tenant type. That is fine because the page belongs to coaching tenants, but a school or college tenant that turns on coaching batches would see aspirant art.", "Playful.jsx: studentArt maps unknown kinds to 'kid'. That is a sensible fallback."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Theme is stored in localStorage key erp_theme ('playful'/'classic'). Log in through login-email-input, login-password-input and login-submit-btn with Demo@1234. Persona test IDs: login-art-{kid|college|coaching} and playful-hero-art-{kid|college|coaching|pro}. PRD static file: frontend/public/docs/Biglyp-ERP-PRD.pdf."
+}
