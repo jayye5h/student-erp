@@ -138,3 +138,18 @@ Biglyp Ops super admin · Institution admin · Principal · Admission staff · T
   - Razorpay keys are not set, so online pay is disabled (bank transfer and cheque work).
   - WhatsApp is logged only. SMS needs Twilio keys.
   - Date inputs still use the native date picker, and some actions use prompt() dialogs.
+
+## Nov 30 2026 — Playful "School ERP" theme + Classic/Playful switch (iteration 16 + fixes)
+- The theme switch (lib/theme.jsx) sits at top centre of every screen on desktop and top right on tablet. On the landing page it sits inside the nav. The choice is saved in localStorage (erp_theme) and the default is playful.
+- Playful theme works by setting html[data-theme=playful]:
+  - Tailwind's indigo palette is mapped to CSS variables (--ix-*), which the playful theme swaps for a periwinkle scale.
+  - Headings use Fredoka and body text uses Nunito.
+  - Pill buttons, a blue-gradient sidebar and rounder cards.
+- Artwork lives in frontend/public/playful (sky, kid riding a pencil, school-doodle strip). It was AI-generated and its background was removed.
+- Playful screens:
+  - Landing hero.
+  - Login: art pane, "Hi there/Parent/Student", underline inputs, SIGN IN pill.
+  - Dashboard hero (PageHeader `hero` prop) for admin, teacher, parent and student, with the attendance grade ring.
+- Backlog:
+  - Playful report card: 85% ring and subject table bands.
+  - Remove one theme after comparison.

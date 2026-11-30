@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/Brand";
-import { usePlayful } from "@/lib/theme";
+import { usePlayful, ThemeSwitch } from "@/lib/theme";
 import { ART, SchoolLogo } from "@/components/Playful";
 
 const HERO = "/img/hero-classroom.jpg";
@@ -48,7 +48,8 @@ function Nav() {
               <a key={h} href={h} className="rounded-full px-4 py-1.5 text-slate-600 transition-colors hover:bg-white hover:text-indigo-700" data-testid={`landing-nav-${l.toLowerCase()}`}>{l}</a>
             ))}
           </nav>
-          <Link to="/login"><Button data-testid="landing-login-btn" className="rounded-xl bg-indigo-600 px-5 hover:bg-indigo-700">Login</Button></Link>
+          <div className="flex items-center gap-3"><ThemeSwitch inline />
+          <Link to="/login"><Button data-testid="landing-login-btn" className="rounded-xl bg-indigo-600 px-5 hover:bg-indigo-700">Login</Button></Link></div>
         </div>
       </header>
     </>

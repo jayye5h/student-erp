@@ -1,0 +1,48 @@
+{
+  "summary": "Visual theme round (frontend only). Tested Classic/Playful switch on /, /login, /app pages and /enquire/<slug>; default theme, toggling html[data-theme], localStorage persistence; playful landing, login (art pane, mode-dependent titles, underline inputs, SIGN IN pill), dashboard heroes for admin/teacher/parent/student, grade ring, Product guide sheet, Students/Attendance/CRM applicants/Meals/Report cards in playful and classic, toaster, dialogs, overlap at 1920/768/390. All main features work. One real overlap issue on the landing sticky nav and a few small visual/contrast issues.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Landing sticky nav (after scroll)", "issue": "Once the top contact bar scrolls away, the fixed ThemeSwitch (top-2, centred, z-9999) sits on the centred nav links. elementFromPoint at the centre of landing-nav-modules and landing-nav-portals hits the switcher, so those links are mostly hidden and hard to click. Happens at 1920 and 768 in both themes. At the top of the page there is no overlap.", "selector": "[data-testid=landing-nav-modules], [data-testid=landing-nav-portals]", "priority": "MEDIUM"},
+      {"component": "AppShell mobile/tablet header (768)", "issue": "The switcher covers the centred brand-logo / 'School ERP' text in the mobile top bar on all /app pages. You can only read part of the label. Nothing clickable is blocked; the hamburger menu is fine.", "selector": "[data-testid=brand-logo]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Playful sidebar (AppShell)", "issues": ["text-indigo-300 and indigo-200/60 are now mapped to the periwinkle vars, and they sit on the blue gradient. Board/code 'CBSE · GISPUN', 'INSTITUTION', 'ACADEMIC SESSION', the nav group labels (ADMISSIONS, MEALS) and the user role text all have very low contrast (~2:1). Use white/70 or similar in playful."]},
+      {"screen": "PlayfulHero (dashboard banners)", "issues": ["The kid image (h-[88%] max-h-52, bottom-3) gets its head cut off by the top edge of the shorter heroes. This is most visible on the Teacher dashboard and on the Admin dashboard at 1920. The parent/student heroes are taller and look fine."]},
+      {"screen": "Playful pill buttons", "issues": ["Pill radius is not applied everywhere. The rule '[data-theme=playful] button.bg-indigo-600' loses to '[data-theme=playful] .app-main .rounded-xl' (higher specificity), so primary buttons with rounded-xl stay at 16px radius, for example the Report cards 'Generate' button. CRM and Meals primary buttons are pills."]},
+      {"screen": "Playful hero art", "issues": ["The 'FLYING PENCIL' text on the pencil is partly hidden by the kid's leg ('FLY_G'). This is cosmetic and comes from the artwork."]}
+    ]
+  },
+  "passed_tests": [
+    "Default theme is playful when erp_theme is not set; switch is visible top centre on /, /login, /app/*, /enquire/f963a7f1",
+    "Classic/Playful click toggles html data-theme; localStorage erp_theme updates and survives reload",
+    "Playful landing: sky hero, kid image, playful-logo, doodle strip above footer; hero-get-started-btn goes to /login. Classic shows the old hero (no playful-logo)",
+    "Playful login: login-art-pane, title is 'Hi there' (staff), 'Hi Parent', 'Hi Student'; kind tab college switches the email to student@chitkara.demo; inputs are underline only (border-bottom 2px); SIGN IN pill with gradient. Classic: 'Sign in to School ERP', no art pane",
+    "Wrong password shows login-error; admin login works with a Welcome toast (sonner)",
+    "playful-hero + page-title for admin (Good day, Rakesh), teacher (Hello, Anita), parent (Welcome, Sanjay), student (Welcome, Aarav)",
+    "Parent ring 96% 'You are Excellent, MYRA MEHTA !!'; student ring 97% 'AARAV MEHTA !!'",
+    "Product guide button in the admin hero opens the sheet; classic shows the normal PageHeader without playful-hero",
+    "Students, Attendance, CRM applicants, Meals, Report cards render in playful with no white-on-white text (automated check) and no page errors; sidebar has the blue gradient; classic restores #1e1b4b navy and the Outfit font",
+    "New applicant dialog opens and closes with Esc in playful; at 1920 the switcher overlaps no clickable header actions on dashboards or app pages",
+    "390 mobile login: switch does not overlap the form"
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "Move the ThemeSwitch so it does not cover the landing sticky nav links when scrolled (e.g. bottom-centre or a corner, or offset it on '/')",
+    "At <lg widths, move the switcher away from the centred brand in the AppShell mobile header",
+    "Raise contrast of the sidebar secondary text in playful (indigo-300/200 → white/70)",
+    "Make the PlayfulHero kid image fit inside the hero (e.g. top/bottom inset or max-h relative to the hero) so the head is not cut off",
+    "Raise specificity of the playful pill rule (e.g. '[data-theme=playful] .app-main button.bg-indigo-600') so rounded-xl primary buttons also become pills"
+  ],
+  "critical_code_review_comments": [
+    "theme.jsx: reading localStorage in the useState initialiser is fine. Invalid stored values (anything other than classic/playful) are not checked and would set an unknown data-theme.",
+    "FamilyDashboard badge: only the percentage is passed to GradeRing (no grade), so the ring never shows 'Grade X'. Text is 'Keep it up,' below 90%. This works as written; just noting it against the reference."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "92%"},
+  "seed_data_creation": "None. No data was created or modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Theme is in localStorage erp_theme (classic|playful) and html[data-theme]. Playful CSS is at the end of index.css; Tailwind indigo is mapped to --ix-* vars. Enquire slug for testing: f963a7f1. To check overlap, compare elementFromPoint against [data-testid=theme-switcher]."
+}

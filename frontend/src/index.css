@@ -170,3 +170,5 @@
 .playful-float { animation: playfulFloat 5s ease-in-out infinite; }
 @keyframes playfulFloat { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-12px) rotate(1deg); } }
 @media (prefers-reduced-motion: reduce) { .playful-float { animation: none; } }
+[data-theme="playful"] .app-main button.bg-indigo-600 { border-radius: 9999px; }
+[data-theme="playful"] .bg-\[\#1e1b4b\] .text-indigo-300, [data-theme="playful"] .bg-\[\#1e1b4b\] .text-indigo-200, [data-theme="playful"] .bg-\[\#1e1b4b\] .text-indigo-200\/60, [data-theme="playful"] .bg-\[\#1e1b4b\] .text-indigo-100\/80 { color: rgb(255 255 255 / 0.82); }
