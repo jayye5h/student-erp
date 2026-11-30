@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend-only retest of two user-reported fixes, using Playwright on the public URL. (1) Professional hero art: in the playful theme, the admin, teacher and library (staff) homes show playful-hero-art-pro (loads, naturalWidth 831, visible) and never playful-hero-art-kid. Parent and student homes still show playful-hero-art-kid. (2) Landing hero scrim: at 768 and 960 hero-text-scrim is a solid rgba(71,102,192,0.85) overlay, and the headline, paragraph and pills read clearly with clouds dimmed and no bright cloud behind the text. At 1024 and 1920 (lg) it becomes the left-to-right gradient, the sky shows on the right and the text column is clear. Regression: the Classic landing (no scrim, original photo hero) and the Classic admin dashboard are unchanged, and the Product guide sheet opens in both playful and classic.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin dashboard playful hero at 960px", "issues": ["The floating Classic/Playful theme switcher sits over the top-right corner of the hero and hides part of the cloud art. Cosmetic, probably pre-existing, low priority."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "nurse@greenfield.demo lands on /app/health, which has no playful hero. The staff hero was checked with library@greenfield.demo instead. This is fine if the redirect is intended.",
+    "PlayfulHero hides the art below md (768px) (hidden md:flex), so the hero has no picture on mobile. This is acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iteration 17 verified the pro/kid hero art per role and the landing hero-text-scrim (solid below lg, gradient at lg and up). Theme switch testids: theme-btn-playful / theme-btn-classic. Login testids: login-email-input, login-password-input, login-submit-btn. Product guide: product-guide-btn and product-guide."
+}

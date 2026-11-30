@@ -153,3 +153,4 @@ Biglyp Ops super admin · Institution admin · Principal · Admission staff · T
 - Backlog:
   - Playful report card: 85% ring and subject table bands.
   - Remove one theme after comparison.
+- Nov 30 2026 fix (iteration 17 passed): staff and admin dashboard heroes use the professional illustration (public/playful/professional.webp). Parent and student heroes keep the kid art (PageHeader art="kid"). The landing hero has a text scrim below lg, so the headline stays readable over the clouds on tablets.
