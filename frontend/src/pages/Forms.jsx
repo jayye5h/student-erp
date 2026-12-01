@@ -20,7 +20,7 @@ function NewRequest({ types, onDone, studentId = "" }) {
     try {
       await api.post("/forms/requests", f);
       toast.success("Request submitted");
-      setOpen(false); setF({ student_id: "", type: types[0], details: "" }); onDone();
+      setOpen(false); setF({ student_id: studentId, type: types[0], details: "" }); onDone();
     } catch (e) { toast.error(errMsg(e)); }
   };
   return (

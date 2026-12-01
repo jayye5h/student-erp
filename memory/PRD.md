@@ -158,3 +158,4 @@ Biglyp Ops super admin · Institution admin · Principal · Admission staff · T
   - The Product guide has a "Download detailed PRD (PDF)" button linking to /docs/Biglyp-ERP-PRD.pdf (27 pages, with screenshots).
   - Regenerate it with `python3 backend/scripts/build_prd.py`. Screenshots are stored in memory/prd_shots.
   - Personas by audience: school uses the kid art, college a university student, coaching an exam aspirant (login + student/parent heroes), and staff the professional art.
+- Dec 1 2026 (iteration 19 passed): per-child filter for parents (components/ChildFilter.jsx, saved in localStorage erp_selected_child) on Syllabus, Datesheets, Homework, Leaves, Library and Forms. The request dialogs preselect the child, and the selection also survives a reset after a submit.

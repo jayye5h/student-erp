@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only test of the per-child filter for parents on Syllabus, Datesheets, Homework, Leaves, Library and Forms (Greenfield parent: Myra 9-A stu_51fac0a3878f, Aarav 10-A stu_d118899de4ff). All 6 pages show data-testid=child-filter with child-filter-<id> buttons, and aria-pressed=true marks the selected child. Switching the child gives the right data. Syllabus: 15 units, all Class 9 for Myra and all Class 10 for Aarav, matching the API (15 per grade). Datesheets: 3 exams with Myra-only admit cards, or 2 exams with Aarav-only admit cards. Homework: 8 cards for 9-A or 3 for 10-A. Submit sends the selected child's student_id; I caught this request and aborted it. Leaves: only that child's rows on the All tab (4 each), and the header reads 'Aarav: Apply for leave', posting student_id=Aarav (request mocked). Library: 'Myra's borrowed books' shows only Wings of Fire and Aarav's shows only The Secret Garden; Request a book preselects the child. Forms: only that child's 2 requests; New request preselects the child. The selection carries across pages and survives a reload (localStorage erp_selected_child). Regression: admin, teacher and student see no child-filter, staff filters are still there, and there are no error pages. No real records were created: leave, book-request and form POSTs were answered with mock responses, because there is no delete endpoint to clean them up.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Library RequestBook / Forms NewRequest dialogs", "issue": "After a successful submit, the form resets student_id to '' (setF({... student_id: ''})). The preselection effect only runs when studentId changes, so reopening the dialog shows 'Select student' and the submit button is disabled until the parent picks the child again. Reproduced on both pages for both children.", "selector": "[data-testid=bookreq-student], [data-testid=form-student]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Library.jsx RequestBook submit and Forms.jsx NewRequest submit: reset student_id to the studentId prop, not '', so the selected child stays preselected on the next open."
+  ],
+  "critical_code_review_comments": [
+    "Syllabus: if the selected child has no current.grade_id, g becomes '' and the parent sees every grade's syllabus. Consider showing an empty state instead.",
+    "Datesheets: an exam is shown only if ex.students includes the child. That works with the current backend, but an exam for the child's grade with an empty students list would be hidden.",
+    "Homework, Leaves, Forms and Datesheets filter on the client after fetching all children's data, so it is a display filter only. That is fine for a parent's own children."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "97% (all requested checks pass; 1 low-priority preselect-after-submit bug)"},
+  "seed_data_creation": "None. Mutating POSTs were intercepted (homework submit aborted; leave, library request and form request mocked with 200).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Parent login: POST /api/auth/login {email:'parent@greenfield.demo', password:'Demo@1234', mode:'family'}. Kid ids are stu_51fac0a3878f (Myra, grade fa5024953fe3) and stu_d118899de4ff (Aarav, grade d8cced1ebe11). Use page.route to mock POSTs, because leaves and forms have no delete endpoints."
+}

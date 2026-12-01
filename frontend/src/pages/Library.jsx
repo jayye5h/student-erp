@@ -67,7 +67,7 @@ function RequestBook({ onDone, studentId = "" }) {
   const [f, setF] = useState({ title: "", author: "", student_id: studentId, note: "" });
   useEffect(() => { setF((x) => ({ ...x, student_id: studentId })); }, [studentId]);
   const submit = async () => {
-    try { await api.post("/library/requests", f); toast.success("Request sent to the librarian"); setOpen(false); setF({ title: "", author: "", student_id: "", note: "" }); onDone && onDone(); }
+    try { await api.post("/library/requests", f); toast.success("Request sent to the librarian"); setOpen(false); setF({ title: "", author: "", student_id: studentId, note: "" }); onDone && onDone(); }
     catch (e) { toast.error(errMsg(e)); }
   };
   return (
