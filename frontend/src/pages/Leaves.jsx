@@ -1,3 +1,4 @@
+import { ChildFilter, useChildFilter } from "@/components/ChildFilter";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Check, X } from "lucide-react";
@@ -10,11 +11,12 @@ import { LeaveDialog } from "@/pages/FamilyDashboard";
 
 export default function Leaves() {
   const [status, setStatus] = useState("Pending");
-  const { data, mutate } = useApi(`/leaves${status !== "All" ? `?status=${status}` : ""}`);
+  const { data: raw, mutate } = useApi(`/leaves${status !== "All" ? `?status=${status}` : ""}`);
+  const cf = useChildFilter();
+  const data = raw && cf.isParent && cf.childId ? raw.filter((l) => l.student_id === cf.childId) : raw;
   const { has } = useAuth();
   const { sectionLabel } = useConfig();
   const canDecide = has("institution_admin", "principal", "teacher");
-  const { data: family } = useApi(has("parent") && !canDecide ? "/dashboard/family" : null);
   const decide = async (id, st) => {
     try {
       await api.post(`/leaves/${id}/decide`, { status: st });
@@ -27,7 +29,8 @@ export default function Leaves() {
   return (
     <div>
       <PageHeader eyebrow="Leave management" title="Leave requests" subtitle={canDecide ? "Approved leave marks the student as On Leave, not Absent." : "Apply and track leave for your children."}
-        actions={family && family.children.map((c) => <div key={c.id} className="flex items-center gap-2 text-sm"><span className="text-slate-500">{c.name.split(" ")[0]}:</span><LeaveDialog studentId={c.id} onDone={mutate} /></div>)} />
+        actions={cf.isParent && cf.child && <div className="flex items-center gap-2 text-sm"><span className="text-slate-500">{cf.child.name.split(" ")[0]}:</span><LeaveDialog studentId={cf.child.id} onDone={mutate} /></div>} />
+      <ChildFilter f={cf} />
       <Tabs value={status} onValueChange={setStatus} className="mb-4">
         <TabsList className="bg-white">{["Pending", "Approved", "Rejected", "All"].map((s) => <TabsTrigger key={s} value={s} data-testid={`leave-tab-${s.toLowerCase()}`}>{s}</TabsTrigger>)}</TabsList>
       </Tabs>

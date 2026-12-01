@@ -1,3 +1,4 @@
+import { ChildFilter, useChildFilter } from "@/components/ChildFilter";
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2, BookOpenCheck, Clock, AlertTriangle, Check } from "lucide-react";
@@ -179,7 +180,10 @@ export default function Homework() {
   }, [raw, isTeacherOnly, user]);
   const [section, setSection] = useState("");
   const qs = section ? `?section_id=${section}` : "";
-  const { data, mutate } = useApi(`/homework${qs}`);
+  const { data: hwRaw, mutate } = useApi(`/homework${qs}`);
+  const cf = useChildFilter();
+  const data = hwRaw && cf.isParent && cf.childId ? hwRaw.filter((hw) => hw.children?.some((c) => c.id === cf.childId))
+    .map((hw) => ({ ...hw, children: hw.children.filter((c) => c.id === cf.childId), my_submissions: (hw.my_submissions || []).filter((s) => s.student_id === cf.childId) })) : hwRaw;
   if (isLoading || !cfg) return <Loader />;
   const filterSections = scope ? cfg.sortedSections.filter((s) => scope.secIds.includes(s.id)) : cfg.sortedSections;
   return (
@@ -187,6 +191,7 @@ export default function Homework() {
       <PageHeader eyebrow="Learning" title="Homework & assignments"
         subtitle={isStaff ? "Assign work, track submissions and evaluate." : "What's due, and your submissions."}
         actions={isStaff && <NewHomework cfg={cfg} scope={scope} onDone={mutate} />} />
+      <ChildFilter f={cf} />
       {isStaff && (
         <div className="mb-4 flex flex-wrap gap-3">
           <Select value={section || "all"} onValueChange={(v) => setSection(v === "all" ? "" : v)}>

@@ -1,3 +1,4 @@
+import { ChildFilter, useChildFilter } from "@/components/ChildFilter";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarClock, Printer } from "lucide-react";
@@ -33,10 +34,13 @@ export default function Datesheets() {
   const { cfg, gradeName } = useConfig();
   const office = has("institution_admin", "principal", "admission_staff", "campus_admin", "vice_principal", "teacher", "department_head");
   const [grade, setGrade] = useState("");
-  const { data } = useApi(`/datesheets${grade ? `?grade_id=${grade}` : ""}`);
+  const { data: raw } = useApi(`/datesheets${grade ? `?grade_id=${grade}` : ""}`);
+  const cf = useChildFilter();
+  const data = raw && cf.isParent && cf.childId ? { exams: raw.exams.filter((ex) => ex.students?.some((s) => s.id === cf.childId)).map((ex) => ({ ...ex, students: ex.students.filter((s) => s.id === cf.childId) })) } : raw;
   return (
     <div>
       <PageHeader eyebrow="Examinations" title="Exam datesheets" subtitle={office ? "Published exam schedules across grades." : "Your child's upcoming exam schedule and admit cards."} />
+      <ChildFilter f={cf} />
       {office && cfg && (
         <div className="mb-4">
           <Select value={grade || "all"} onValueChange={(v) => setGrade(v === "all" ? "" : v)}><SelectTrigger data-testid="datesheet-grade-filter" className="h-10 w-44 bg-white"><SelectValue placeholder="All grades" /></SelectTrigger><SelectContent><SelectItem value="all">All grades</SelectItem>{cfg.grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>

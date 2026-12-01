@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { ChildFilter, useChildFilter } from "@/components/ChildFilter";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { FileText, Check, X, Stamp } from "lucide-react";
 import { useApi, api, errMsg } from "@/lib/api";
@@ -10,10 +11,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-function NewRequest({ types, onDone }) {
+function NewRequest({ types, onDone, studentId = "" }) {
   const [open, setOpen] = useState(false);
   const { data: students } = useApi(open ? "/students" : null);
-  const [f, setF] = useState({ student_id: "", type: types[0], details: "" });
+  const [f, setF] = useState({ student_id: studentId, type: types[0], details: "" });
+  useEffect(() => { setF((x) => ({ ...x, student_id: studentId })); }, [studentId]);
   const submit = async () => {
     try {
       await api.post("/forms/requests", f);
@@ -93,8 +95,10 @@ export default function Forms() {
   const { has } = useAuth();
   const canManage = has("institution_admin", "principal", "campus_admin", "vice_principal");
   const [status, setStatus] = useState("");
-  const { data, mutate } = useApi(`/forms/requests${status ? `?status=${status}` : ""}`);
-  if (!data) return <Loader />;
+  const { data: raw, mutate } = useApi(`/forms/requests${status ? `?status=${status}` : ""}`);
+  const cf = useChildFilter();
+  if (!raw) return <Loader />;
+  const data = cf.isParent && cf.childId ? { ...raw, requests: raw.requests.filter((r) => r.student_id === cf.childId) } : raw;
   return (
     <div>
       <PageHeader eyebrow="Documents & Forms" title="Certificate & form requests"
@@ -104,8 +108,9 @@ export default function Forms() {
             <SelectTrigger data-testid="form-status-filter" className="h-10 w-40 bg-white"><SelectValue placeholder="All statuses" /></SelectTrigger>
             <SelectContent><SelectItem value="all">All statuses</SelectItem>{["Pending", "Approved", "Issued", "Rejected"].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
           </Select>
-          <NewRequest types={data.types} onDone={mutate} />
+          <NewRequest types={data.types} onDone={mutate} studentId={cf.childId} />
         </div>} />
+      <ChildFilter f={cf} />
       {data.requests.length === 0 ? <Empty text="No requests yet" testid="forms-empty" /> : (
         <div className="grid gap-3 lg:grid-cols-2" data-testid="forms-list">
           {data.requests.map((r) => <RequestCard key={r.id} r={r} canManage={canManage} onDone={mutate} />)}

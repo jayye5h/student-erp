@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { ChildFilter, useChildFilter } from "@/components/ChildFilter";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { BookMarked, Plus, Trash2, RotateCw, Undo2, Search } from "lucide-react";
 import { useApi, api, errMsg } from "@/lib/api";
@@ -60,10 +61,11 @@ function IssueBook({ books, onDone }) {
   );
 }
 
-function RequestBook({ onDone }) {
+function RequestBook({ onDone, studentId = "" }) {
   const [open, setOpen] = useState(false);
   const { data: students } = useApi(open ? "/students" : null);
-  const [f, setF] = useState({ title: "", author: "", student_id: "", note: "" });
+  const [f, setF] = useState({ title: "", author: "", student_id: studentId, note: "" });
+  useEffect(() => { setF((x) => ({ ...x, student_id: studentId })); }, [studentId]);
   const submit = async () => {
     try { await api.post("/library/requests", f); toast.success("Request sent to the librarian"); setOpen(false); setF({ title: "", author: "", student_id: "", note: "" }); onDone && onDone(); }
     catch (e) { toast.error(errMsg(e)); }
@@ -109,7 +111,8 @@ export default function Library() {
   const canManage = has("institution_admin", "principal", "librarian");
   const [q, setQ] = useState("");
   const { data, mutate } = useApi(`/library/books${q ? `?q=${encodeURIComponent(q)}` : ""}`);
-  const { data: loans, mutate: mutateLoans } = useApi("/library/loans");
+  const cf = useChildFilter();
+  const { data: loans, mutate: mutateLoans } = useApi(cf.ready ? `/library/loans${cf.isParent && cf.childId ? `?student_id=${cf.childId}` : ""}` : null);
   const { data: reqs, mutate: mutateReqs } = useApi(canManage ? "/library/requests" : null);
   if (!data) return <Loader />;
   const books = data.books;
@@ -118,7 +121,8 @@ export default function Library() {
     <div>
       <PageHeader eyebrow="Library" title="Library"
         subtitle={canManage ? "Manage the catalogue, issue and return books and track fines." : "Search the catalogue, see your borrowed books and request new titles."}
-        actions={canManage ? <div className="flex gap-2"><IssueBook books={books} onDone={() => { mutate(); mutateLoans(); }} /><AddBook onDone={mutate} /></div> : <RequestBook />} />
+        actions={canManage ? <div className="flex gap-2"><IssueBook books={books} onDone={() => { mutate(); mutateLoans(); }} /><AddBook onDone={mutate} /></div> : <RequestBook studentId={cf.childId} />} />
+      <ChildFilter f={cf} />
       <div className="mb-4 flex items-center gap-2">
         <div className="relative w-full max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input data-testid="book-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by title, author or ISBN" className="h-10 bg-white pl-9" /></div>
@@ -137,7 +141,7 @@ export default function Library() {
             </table>
           )}
         </Panel>
-        <Panel title={canManage ? "Loans" : "My borrowed books"} testid="loans-panel"><Loans canManage={canManage} data={loans} mutate={mutateLoans} refreshBooks={mutate} /></Panel>
+        <Panel title={canManage ? "Loans" : cf.child ? `${cf.child.name.split(" ")[0]}'s borrowed books` : "My borrowed books"} testid="loans-panel"><Loans canManage={canManage} data={loans} mutate={mutateLoans} refreshBooks={mutate} /></Panel>
         {canManage && (
           <Panel title="Book requests from families" testid="bookreqs-panel" className="lg:col-span-2">
             {!reqs ? <Loader /> : reqs.length === 0 ? <Empty text="No requests" /> : reqs.map((r) => (

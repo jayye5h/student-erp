@@ -1,3 +1,4 @@
+import { ChildFilter, useChildFilter } from "@/components/ChildFilter";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
@@ -115,13 +116,16 @@ export default function Syllabus() {
   const canManage = has("institution_admin", "principal", "vice_principal", "department_head", "teacher");
   const [grade, setGrade] = useState("");
   const [subject, setSubject] = useState("");
-  const qs = [grade && `grade_id=${grade}`, subject && `subject_id=${subject}`].filter(Boolean).join("&");
-  const { data, mutate } = useApi(`/syllabus${qs ? `?${qs}` : ""}`);
+  const cf = useChildFilter();
+  const g = cf.isParent ? cf.child?.current?.grade_id || "" : grade;
+  const qs = [g && `grade_id=${g}`, subject && `subject_id=${subject}`].filter(Boolean).join("&");
+  const { data, mutate } = useApi(cf.ready ? `/syllabus${qs ? `?${qs}` : ""}` : null);
   if (!cfg) return <Loader />;
   return (
     <div>
       <PageHeader eyebrow="Curriculum" title="Syllabus & progress" subtitle={canManage ? "Plan units and topics, then track completion through the term." : "Track how much of the syllabus has been covered."}
         actions={canManage && <NewUnit cfg={cfg} onDone={mutate} />} />
+      <ChildFilter f={cf} />
       {canManage && (
         <div className="mb-4 flex flex-wrap gap-3">
           <Select value={grade || "all"} onValueChange={(v) => setGrade(v === "all" ? "" : v)}><SelectTrigger data-testid="syllabus-grade-filter" className="h-10 w-44 bg-white"><SelectValue placeholder="All grades" /></SelectTrigger><SelectContent><SelectItem value="all">All grades</SelectItem>{cfg.grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
