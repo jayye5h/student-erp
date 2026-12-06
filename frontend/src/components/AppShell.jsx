@@ -1,12 +1,7 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { userKind, erpLabel } from "@/lib/erpKind";
-import {
-  LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText,
-  Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers, LifeBuoy,
-  CalendarClock, BookOpen, UserCheck, ImagePlus, BookOpenCheck, NotebookPen, Newspaper,
-  FileSignature, BookMarked, Bus, LifeBuoy as LifeBuoyIcon, HeartPulse, GraduationCap, CalendarDays, BarChart3, Utensils,
-} from "lucide-react";
+import { LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText, Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers, LifeBuoy, CalendarClock, BookOpen, UserCheck, ImagePlus, BookOpenCheck, NotebookPen, Newspaper, FileSignature, BookMarked, Bus, LifeBuoy as LifeBuoyIcon, HeartPulse, GraduationCap, CalendarDays, BarChart3, Utensils, FileQuestion } from "lucide-react";
 import { useAuth, OFFICE } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -63,6 +58,10 @@ function buildNav(user) {
   }
   if (!coach && has("parent") && !has("institution_admin", "principal", "teacher")) items.push({ to: "/app/meals/child", label: "Meals", icon: Utensils, id: "meals-child" });
   if (has(...OFFICE, "teacher", "health_officer", ...STUDENT_READERS)) items.push({ to: "/app/students", label: "Students", icon: Users, id: "students" });
+  if (has(...OFFICE, "teacher", "parent", "student", "department_head")) {
+    items.push({ to: "/app/attendance-calendar", label: "Attendance Calendar", icon: CalendarDays, id: "attendance-calendar" });
+    items.push({ to: "/app/question-papers", label: "Question Papers", icon: FileQuestion, id: "question-papers" });
+  }
   if (coach) {
     // section-based modules do not apply to coaching institutes
   } else if (has("institution_admin", "principal", "teacher", "campus_admin", "vice_principal")) {

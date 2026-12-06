@@ -42,6 +42,8 @@ import Helpdesk from "@/pages/Helpdesk";
 import { LeadDashboard, Applicants, InterviewCalendar, LeadForms, CrmReports, CrmSettings } from "@/pages/Crm";
 import { Applicant360, Adoption, AdoptionDetail } from "@/pages/CrmDetail";
 import { TodayMeals, WeeklyMenu, DietaryProfiles, MealsDashboard, MealsReports, MealsSettings, ParentMeals } from "@/pages/Meals";
+import QuestionPapers from "@/pages/QuestionPapers";
+import AttendanceCalendar from "@/pages/AttendanceCalendar";
 import { PublicApply, PublicDocs, PublicOffer, PublicPay } from "@/pages/PublicAdmission";
 import HealthPage from "@/pages/Health";
 import Account from "@/pages/Account";
@@ -75,6 +77,8 @@ function AppRouter() {
         <Route path="students" element={<Students />} />
         <Route path="students/:id" element={<StudentProfile />} />
         <Route path="attendance" element={<Attendance />} />
+        <Route path="attendance-calendar" element={<AttendanceCalendar />} />
+        <Route path="question-papers" element={<QuestionPapers />} />
         <Route path="leaves" element={<Leaves />} />
         <Route path="exams" element={<Exams />} />
         <Route path="datesheets" element={<Datesheets />} />
