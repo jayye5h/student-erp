@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the Question Papers and Attendance Calendar modules on the backend (21 pytest cases, all passing) and in the UI with Playwright (parent, teacher/admin, Greenfield student, Apex coaching student and Chitkara college student). Every requested behaviour works. Papers: parent sees 20 for Myra and 20 for Aarav. Apex student sees 12 JEE papers. Chitkara admin and Greenfield admin each see 60. The group, subject, year and exam filters work. Upload, solution, soft delete and practised toggle work, and stats update. Family users get 403 on staff actions, and practising another grade's paper returns 403. A paper's file_url returns application/pdf when logged in and 401/403 when not. The 5 MB limit is enforced. Calendar: days, months[] and overall_pct are correct. A bad month returns 400 and another family's student returns 404. Staff search and pick works. Prev/next/today, clicking a month row, the trend chart, and the coaching batch_attendance path all work.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/uploads", "issue": "Files uploaded and then not used (for example, the paper POST fails after upload, or the paper is later removed) stay in the files collection and object storage. There is no cleanup, so they pile up."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PaperCard duration", "issue": "A duration under 60 minutes shows as '0h 45m'. It should show '45m'.", "selector": "[data-testid^=qp-card-]", "priority": "LOW"},
+      {"component": "AttendanceCalendar att-months / att-month-pct", "issue": "When pct is null (for example, all days are Leave or Excused), the UI shows '—%'. The % should be hidden when the value is null.", "selector": "[data-testid=att-month-pct]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Attendance trend chart", "issues": ["YAxis domain is fixed at [50,100], so a month below 50% is clipped off the chart. Ticks show odd values (50/65/80/100).", "Months with no records (for example, May for Greenfield during the summer break) are silently missing, so the X axis jumps Apr→Jun."]},
+      {"screen": "Question papers (family view)", "issues": ["On cards that have an answer key, the 'Mark practised' button wraps to a second row. Button rows are uneven across cards.", "A custom paper title only appears as a hover tooltip. The card heading is always 'Exam · Year'."]},
+      {"screen": "Filters persistence", "issues": ["When a parent switches child, the QP subject/year filters and the calendar month stay set. This can show an empty list for the other child. Consider resetting them on child change."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter20_papers_attendance_calendar.py", "/app/test_reports/pytest/pytest_iter20.xml"],
+  "action_items": [
+    "(Low) Format a duration under 60 minutes as 'Xm' in PaperCard.",
+    "(Low) Hide the '%' suffix when pct is null in att-months and att-month-pct.",
+    "(Low) Use a dynamic YAxis domain (for example, [0,100] or min(pct)-10) for the att-trend chart.",
+    "(Optional) Reset QP filters and the calendar month when the parent switches child."
+  ],
+  "critical_code_review_comments": [
+    "papers.py _coaching() decides course vs grade groups by checking whether any grade doc exists. This works for the demo tenants, but it is fragile if a coaching tenant ever gets a grades doc. Prefer tenant.type.",
+    "papers.py list_papers ignores group_id for family users. That is good (verified: no leak).",
+    "att_calendar.py validates month only after visible_student, so a bad month for an invisible student returns 404, not 400. This is acceptable.",
+    "AttendanceCalendar shows a full Loader whenever data is falsy. If useApi clears data on a key change, the whole layout flashes on every month navigation. This was not seen in tests, so SWR keeps the previous data."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter20_papers_attendance_calendar.py"],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None seeded. Created TEST_Iter20 Maths UT (pytest) and TEST_UI Maths Unit Test (UI, id 3adcf9b0b451). Both were soft-deleted through DELETE, so they no longer appear in lists. Their 4 uploaded TEST_ PDF files remain in the files collection because there is no delete endpoint. The parent toggle on a seeded Myra paper left a paper_practice record with done:false, which is the same as not practised. Seeded papers were untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Parent login needs mode:'family'. Kids: Myra stu_51fac0a3878f (grade fa5024953fe3), Aarav stu_d118899de4ff (grade d8cced1ebe11). Apex student id a734f07e53d8 (batch JEE Morning A1). Run pytest with -n 0 (pytest.ini adds xdist). In browser_automation, page.request needs absolute URLs."
+}

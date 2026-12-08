@@ -74,6 +74,8 @@ async def login(body: LoginIn, request: Request, response: Response):
         att = None
     u = await db.users.find_one({"email": email}, {"_id": 0})
     if u and u.get("active") is False and u.get("password_hash") and verify_password(body.password, u["password_hash"]):
+        if u.get("merged_into"):
+            raise HTTPException(403, "This student login was merged into the parent account. Please sign in with the parent's email.")
         raise HTTPException(403, "This account has been deactivated. Contact your administrator.")
     if not u or not u.get("password_hash") or not verify_password(body.password, u["password_hash"]):
         cnt = (att or {}).get("count", 0) + 1

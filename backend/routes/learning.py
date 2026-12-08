@@ -47,6 +47,7 @@ class DiaryIn(BaseModel):
     title: str
     content: str = ""
     subject_id: str = ""
+    student_ids: List[str] = []
 
 
 def _mgr(p: Principal):
@@ -278,11 +279,15 @@ async def list_diary(section_id: Optional[str] = None, date_from: Optional[str] 
     if is_family:
         for s in await _my_children(r, p):
             kids_by_section.setdefault(s.get("current", {}).get("section_id"), []).append({"id": s["id"], "name": s["name"]})
+    if is_family:
+        mine = {k["id"] for v in kids_by_section.values() for k in v}
+        entries = [e for e in entries if not e.get("student_ids") or mine & set(e["student_ids"])]
     for e in entries:
         acks = e.get("acks") or []
         e["ack_count"] = len(acks)
+        e["student_count"] = len(e.get("student_ids") or [])
         if is_family:
-            kids = kids_by_section.get(e["section_id"], [])
+            kids = [k for k in kids_by_section.get(e["section_id"], []) if not e.get("student_ids") or k["id"] in e["student_ids"]]
             e["children"] = kids
             kid_ids = {k["id"] for k in kids}
             e["my_ack"] = any(a.get("student_id") in kid_ids for a in acks)
@@ -301,10 +306,18 @@ async def create_diary(body: DiaryIn, p: Principal = Depends(require("diary:mana
         raise HTTPException(400, "Title is required")
     if not _valid_date(body.date):
         raise HTTPException(400, "Date must be a valid date (YYYY-MM-DD)")
-    doc = await r.insert("diary_entries", {
+    if body.student_ids:
+        valid = {x["id"] for x in await r.find("students", {"id": {"$in": body.student_ids}, "current.section_id": body.section_id}, proj={"id": 1})}
+        if valid != set(body.student_ids):
+            raise HTTPException(400, "Some selected students are not in this section")
+        names = [x["name"] for x in await r.find("students", {"id": {"$in": body.student_ids}}, proj={"name": 1})]
+    doc = await r.insert("diary_entries", {"student_ids": body.student_ids, "student_names": names if body.student_ids else [],
         "section_id": body.section_id, "grade_id": sec["grade_id"], "date": body.date, "category": body.category,
         "title": body.title.strip()[:160], "content": body.content[:4000], "subject_id": body.subject_id,
         "teacher_id": p.user_id, "teacher": p.name, "acks": []})
+    q = {"id": {"$in": body.student_ids}} if body.student_ids else {"current.section_id": body.section_id, "status": "Active"}
+    for st in await r.find("students", q):
+        await notify(p.tenant_id, "diary.new", f"Diary: {body.title.strip()[:80]} — {p.name}", student=st, channels=("in_app",))
     await audit(p, "diary.create", "diary", doc["id"], body.title)
     return doc
 

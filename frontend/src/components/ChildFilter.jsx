@@ -7,7 +7,7 @@ const EVT = "erp-child-change";
 
 export function useChildFilter() {
   const { has } = useAuth();
-  const isParent = has("parent") && !has("institution_admin", "principal", "vice_principal", "campus_admin", "teacher", "librarian", "department_head");
+  const isParent = has("parent", "student") && !has("institution_admin", "principal", "vice_principal", "campus_admin", "teacher", "librarian", "department_head");
   const { data } = useApi(isParent ? "/students" : null);
   const kids = Array.isArray(data) ? data : data?.students || [];
   const [stored, setStored] = useState(() => localStorage.getItem(KEY) || "");

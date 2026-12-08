@@ -97,7 +97,7 @@ export default function Login() {
         {playful && <img src={ART.doodle} alt="" className="pointer-events-none absolute bottom-0 left-0 w-full opacity-90" />}
         <div className={`relative w-full max-w-sm fade-up ${playful ? "playful-line" : ""}`}>
           <div className="mb-8 lg:hidden"><Wordmark size={40} label={K.label} /></div>
-          <h1 className="text-3xl font-extrabold text-[#1e1b4b]" data-testid="login-title">{playful ? `Hi ${mode === "student" ? "Student" : mode === "parent" ? "Parent" : "there"}` : `Sign in to ${K.label}`}</h1>
+          <h1 className="text-3xl font-extrabold text-[#1e1b4b]" data-testid="login-title">{playful ? `Hi ${mode === "staff" ? "there" : "Parent"}` : `Sign in to ${K.label}`}</h1>
           <p className="mt-1 text-sm text-slate-500">{playful ? `Sign in to continue to ${K.label}` : "Pick your institution type, then how you're signing in."}</p>
 
           <div className="mt-5 grid grid-cols-3 gap-1.5" role="radiogroup" data-testid="login-kind">
@@ -110,7 +110,7 @@ export default function Login() {
           </div>
 
           <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-indigo-50 p-1" role="tablist">
-            {[["staff", K.staffTab, Building2], ["family", "Parent / Student", Users]].map(([k, l, Icon]) => {
+            {[["staff", K.staffTab, Building2], ["family", "Student / Parent", Users]].map(([k, l, Icon]) => {
               const active = k === "staff" ? mode === "staff" : mode !== "staff";
               return (
                 <button key={k} type="button" role="tab" aria-selected={active} data-testid={`login-mode-${k}`} onClick={() => pick(k === "staff" ? "staff" : "parent")}
@@ -120,14 +120,7 @@ export default function Login() {
               );
             })}
           </div>
-          {mode !== "staff" && (
-            <div className="mt-3 flex gap-2" data-testid="login-family-switch">
-              {[["parent", "I'm a parent"], ["student", "I'm a student"]].map(([k, l]) => (
-                <button key={k} type="button" data-testid={`login-as-${k}`} onClick={() => pick(k)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium ${mode === k ? "border-indigo-600 bg-indigo-600 text-white" : "border-indigo-200 text-indigo-700"}`}>{l}</button>
-              ))}
-            </div>
-          )}
+          {mode !== "staff" && <p className="mt-2 text-xs text-slate-500" data-testid="login-family-note">One login for the family: sign in with the parent's email to see every child.</p>}
 
           <Button data-testid="login-google-btn" onClick={google} variant="outline" className="mt-5 h-11 w-full rounded-xl border-indigo-200 font-semibold">
             <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" aria-hidden><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.8-5.5 3.8-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.2 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"/></svg>

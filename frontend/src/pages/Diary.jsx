@@ -19,14 +19,24 @@ const CAT_TONE = {
 function NewEntry({ cfg, scope, categories, onDone }) {
   const [open, setOpen] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
-  const blank = { section_id: "", date: today, category: categories[0], title: "", content: "", subject_id: "" };
+  const blank = { grade_id: "", section_id: "", date: today, category: categories[0], title: "", content: "", subject_id: "" };
   const [f, setF] = useState(blank);
-  const sections = scope ? cfg.sortedSections.filter((s) => scope.secIds.includes(s.id)) : cfg.sortedSections;
+  const [who, setWho] = useState("all");
+  const [picked, setPicked] = useState([]);
+  const allSections = scope ? cfg.sortedSections.filter((s) => scope.secIds.includes(s.id)) : cfg.sortedSections;
+  const grades = cfg.grades.filter((g) => allSections.some((s) => s.grade_id === g.id));
+  const sections = f.grade_id ? allSections.filter((s) => s.grade_id === f.grade_id) : allSections;
+  const single = f.section_id && f.section_id !== "__all";
+  const { data: studs } = useApi(open && single && who === "pick" ? `/students?section_id=${f.section_id}` : null);
   const submit = async () => {
+    const targets = f.section_id === "__all" ? sections.map((s) => s.id) : [f.section_id];
     try {
-      await api.post("/diary", { ...f, subject_id: f.subject_id === "none" ? "" : f.subject_id });
-      toast.success("Diary entry added");
-      setOpen(false); setF(blank); onDone();
+      for (const sid of targets) {
+        await api.post("/diary", { section_id: sid, date: f.date, category: f.category, title: f.title, content: f.content,
+          subject_id: f.subject_id === "none" ? "" : f.subject_id, student_ids: single && who === "pick" ? picked : [] });
+      }
+      toast.success(targets.length > 1 ? `Diary entry added to ${targets.length} sections` : "Diary entry added");
+      setOpen(false); setF(blank); setWho("all"); setPicked([]); onDone();
     } catch (e) { toast.error(errMsg(e)); }
   };
   return (
@@ -35,14 +45,22 @@ function NewEntry({ cfg, scope, categories, onDone }) {
       <DialogContent>
         <DialogHeader><DialogTitle>Add diary entry</DialogTitle></DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Section"><Select value={f.section_id} onValueChange={(v) => setF({ ...f, section_id: v })}><SelectTrigger data-testid="diary-section"><SelectValue placeholder="Section" /></SelectTrigger><SelectContent>{sections.map((s) => <SelectItem key={s.id} value={s.id}>{cfg.sectionLabel(s.id)}</SelectItem>)}</SelectContent></Select></Field>
+          <Field label="Class"><Select value={f.grade_id || "any"} onValueChange={(v) => { setF({ ...f, grade_id: v === "any" ? "" : v, section_id: "" }); setPicked([]); }}><SelectTrigger data-testid="diary-grade"><SelectValue placeholder="Class" /></SelectTrigger><SelectContent><SelectItem value="any">Any class</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></Field>
+          <Field label="Section"><Select value={f.section_id} onValueChange={(v) => { setF({ ...f, section_id: v }); setPicked([]); if (v === "__all") setWho("all"); }}><SelectTrigger data-testid="diary-section"><SelectValue placeholder="Section" /></SelectTrigger><SelectContent>{f.grade_id && sections.length > 1 && <SelectItem value="__all">All sections of this class</SelectItem>}{sections.map((s) => <SelectItem key={s.id} value={s.id}>{cfg.sectionLabel(s.id)}</SelectItem>)}</SelectContent></Select></Field>
+          {single && <div className="sm:col-span-2" data-testid="diary-recipients">
+            <div className="mb-1.5 flex gap-1">{[["all", "Whole section"], ["pick", "Selected students"]].map(([k, l]) => <button key={k} type="button" onClick={() => setWho(k)} data-testid={`diary-who-${k}`} className={`rounded-full border px-3 py-1 text-xs ${who === k ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200"}`}>{l}</button>)}</div>
+            {who === "pick" && (!studs ? <div className="text-xs text-slate-400">Loading students…</div> : <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-100 p-2">
+              <label className="mb-1 flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={picked.length === studs.length && studs.length > 0} onChange={(e) => setPicked(e.target.checked ? studs.map((s) => s.id) : [])} data-testid="diary-pick-all" />Select all ({picked.length}/{studs.length})</label>
+              <div className="grid grid-cols-2 gap-1">{studs.map((s) => <label key={s.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={picked.includes(s.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, s.id] : picked.filter((x) => x !== s.id))} data-testid={`diary-pick-${s.id}`} />{s.name}</label>)}</div>
+            </div>)}
+          </div>}
           <Field label="Date"><Input data-testid="diary-date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
           <Field label="Category"><Select value={f.category} onValueChange={(v) => setF({ ...f, category: v })}><SelectTrigger data-testid="diary-category"><SelectValue /></SelectTrigger><SelectContent>{categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></Field>
           <Field label="Subject (optional)"><Select value={f.subject_id || "none"} onValueChange={(v) => setF({ ...f, subject_id: v })}><SelectTrigger data-testid="diary-subject"><SelectValue placeholder="—" /></SelectTrigger><SelectContent><SelectItem value="none">—</SelectItem>{cfg.subjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></Field>
           <div className="sm:col-span-2"><Field label="Title"><Input data-testid="diary-title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field></div>
           <div className="sm:col-span-2"><Field label="Details"><Textarea data-testid="diary-content" value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} /></Field></div>
         </div>
-        <Button data-testid="diary-submit" onClick={submit} disabled={!f.section_id || !f.date || !f.title} className="bg-indigo-600">Add entry</Button>
+        <Button data-testid="diary-submit" onClick={submit} disabled={!f.section_id || !f.date || !f.title || (single && who === "pick" && !picked.length)} className="bg-indigo-600">Add entry</Button>
       </DialogContent>
     </Dialog>
   );
@@ -68,6 +86,7 @@ function EntryCard({ e, cfg, isStaff, isFamily, reload }) {
           </div>
           <div className="mt-1 font-display text-sm font-bold text-[#1e1b4b]">{e.title}</div>
           <div className="text-xs text-slate-500">{cfg.sectionLabel(e.section_id)}{e.subject_id ? ` · ${cfg.subjectName(e.subject_id)}` : ""} · {e.teacher}</div>
+          {e.student_count > 0 && <div className="mt-0.5 text-[11px] font-medium text-indigo-600" data-testid={`diary-for-${e.id}`}>For {isStaff ? `${e.student_count} student${e.student_count > 1 ? "s" : ""}: ${(e.student_names || []).slice(0, 4).join(", ")}${e.student_count > 4 ? "…" : ""}` : (e.children || []).map((c) => c.name.split(" ")[0]).join(", ")}</div>}
         </div>
         {isStaff && <button onClick={del} data-testid={`diary-del-${e.id}`} className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>}
       </div>

@@ -44,6 +44,9 @@ import { Applicant360, Adoption, AdoptionDetail } from "@/pages/CrmDetail";
 import { TodayMeals, WeeklyMenu, DietaryProfiles, MealsDashboard, MealsReports, MealsSettings, ParentMeals } from "@/pages/Meals";
 import QuestionPapers from "@/pages/QuestionPapers";
 import AttendanceCalendar from "@/pages/AttendanceCalendar";
+import Events from "@/pages/Events";
+import NotificationsPage from "@/pages/NotificationsPage";
+import { Birthdays, MyTeachers, StudentProfile as FamilyProfile, SmsHistory, FeeManagement } from "@/pages/FamilyPages";
 import { PublicApply, PublicDocs, PublicOffer, PublicPay } from "@/pages/PublicAdmission";
 import HealthPage from "@/pages/Health";
 import Account from "@/pages/Account";
@@ -79,6 +82,13 @@ function AppRouter() {
         <Route path="attendance" element={<Attendance />} />
         <Route path="attendance-calendar" element={<AttendanceCalendar />} />
         <Route path="question-papers" element={<QuestionPapers />} />
+        <Route path="events" element={<Events />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="birthdays" element={<Birthdays />} />
+        <Route path="my-teachers" element={<MyTeachers />} />
+        <Route path="student-profile" element={<FamilyProfile />} />
+        <Route path="sms-history" element={<SmsHistory />} />
+        <Route path="fees" element={<FeeManagement />} />
         <Route path="leaves" element={<Leaves />} />
         <Route path="exams" element={<Exams />} />
         <Route path="datesheets" element={<Datesheets />} />

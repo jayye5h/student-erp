@@ -60,7 +60,7 @@ function Summary({ data, month, setMonth }) {
       <Panel title="Month-on-month attendance %" testid="att-trend">
         {chart.length ? <div className="h-44"><ResponsiveContainer><AreaChart data={chart} margin={{ left: -20, right: 8, top: 8 }}>
           <defs><linearGradient id="attg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="rgb(var(--ix-600))" stopOpacity={0.35} /><stop offset="100%" stopColor="rgb(var(--ix-600))" stopOpacity={0} /></linearGradient></defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#eef0f6" /><XAxis dataKey="m" tick={{ fontSize: 11 }} /><YAxis domain={[50, 100]} tick={{ fontSize: 11 }} />
+          <CartesianGrid strokeDasharray="3 3" stroke="#eef0f6" /><XAxis dataKey="m" tick={{ fontSize: 11 }} /><YAxis domain={[(min) => Math.max(0, Math.floor((min - 5) / 10) * 10), 100]} tick={{ fontSize: 11 }} />
           <Tooltip formatter={(v) => [`${v}%`, "Attendance"]} /><Area type="monotone" dataKey="pct" stroke="rgb(var(--ix-600))" strokeWidth={2.5} fill="url(#attg)" dot={{ r: 3 }} />
         </AreaChart></ResponsiveContainer></div> : <Empty text="No attendance yet" />}
       </Panel>
@@ -71,7 +71,7 @@ function Summary({ data, month, setMonth }) {
               className={`grid grid-cols-[5.5rem_1fr_3rem] items-center gap-3 rounded-lg px-2 py-2 text-left text-sm transition-colors ${m.month === month ? "bg-indigo-50" : "hover:bg-slate-50"}`}>
               <span className="font-medium text-[#1e1b4b]">{mLabel(m.month, { month: "short", year: "2-digit" })}</span>
               <span className="h-2 overflow-hidden rounded-full bg-slate-100"><span className={`block h-full rounded-full ${m.pct >= 90 ? "bg-emerald-500" : m.pct >= 75 ? "bg-amber-400" : "bg-rose-500"}`} style={{ width: `${m.pct || 0}%` }} /></span>
-              <span className={`text-right font-semibold ${tone(m.pct)}`}>{m.pct ?? "—"}%</span>
+              <span className={`text-right font-semibold ${tone(m.pct)}`}>{m.pct == null ? "—" : `${m.pct}%`}</span>
             </button>
           ))}
         </div>
@@ -129,7 +129,7 @@ export default function AttendanceCalendar() {
             <MonthGrid month={month} days={data.days} />
             <div className="mt-5 flex flex-wrap gap-2" data-testid="att-month-counts">
               {Object.entries(ST).map(([k, v]) => <span key={k} className="flex items-center gap-1.5 rounded-full border border-slate-100 bg-white px-2.5 py-1 text-xs"><span className={`h-2.5 w-2.5 rounded-full ${v.dot}`} />{k}<b className="text-[#1e1b4b]">{counts[k] || 0}</b></span>)}
-              <span className="ml-auto text-xs text-slate-500" data-testid="att-month-pct">Month: <b className={tone(data.months.find((m) => m.month === month)?.pct)}>{data.months.find((m) => m.month === month)?.pct ?? "—"}%</b> · {data.days.length} school days marked</span>
+              <span className="ml-auto text-xs text-slate-500" data-testid="att-month-pct">Month: <b className={tone(data.months.find((m) => m.month === month)?.pct)}>{data.months.find((m) => m.month === month)?.pct != null ? `${data.months.find((m) => m.month === month).pct}%` : "—"}</b> · {data.days.length} school days marked</span>
             </div>
           </div>
           <div className="lg:col-span-4"><Summary data={data} month={month} setMonth={setMonth} /></div>

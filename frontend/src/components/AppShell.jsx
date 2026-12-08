@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { userKind, erpLabel } from "@/lib/erpKind";
-import { LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText, Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers, LifeBuoy, CalendarClock, BookOpen, UserCheck, ImagePlus, BookOpenCheck, NotebookPen, Newspaper, FileSignature, BookMarked, Bus, LifeBuoy as LifeBuoyIcon, HeartPulse, GraduationCap, CalendarDays, BarChart3, Utensils, FileQuestion } from "lucide-react";
+import { LayoutDashboard, Building2, UserPlus, Users, CalendarCheck, CalendarOff, ClipboardList, FileText, Settings2, ShieldCheck, ScrollText, LogOut, Menu, X, Globe2, CalendarRange, Trophy, Video, Megaphone, Layers, LifeBuoy, CalendarClock, BookOpen, UserCheck, ImagePlus, BookOpenCheck, NotebookPen, Newspaper, FileSignature, BookMarked, Bus, LifeBuoy as LifeBuoyIcon, HeartPulse, GraduationCap, CalendarDays, BarChart3, Utensils, FileQuestion, PartyPopper, Bell, IdCard, Presentation, Wallet, MessageSquareText, Cake } from "lucide-react";
 import { useAuth, OFFICE } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -56,8 +56,18 @@ function buildNav(user) {
     }
     if (has("institution_admin", "principal")) items.push({ to: "/app/meals/settings", label: "Meals Settings", icon: Settings2, id: "meals-settings", group: g });
   }
-  if (!coach && has("parent") && !has("institution_admin", "principal", "teacher")) items.push({ to: "/app/meals/child", label: "Meals", icon: Utensils, id: "meals-child" });
+  if (!coach && has("parent", "student") && !has("institution_admin", "principal", "teacher")) items.push({ to: "/app/meals/child", label: "Meals", icon: Utensils, id: "meals-child" });
   if (has(...OFFICE, "teacher", "health_officer", ...STUDENT_READERS)) items.push({ to: "/app/students", label: "Students", icon: Users, id: "students" });
+  const fam = has("parent", "student") && !has(...OFFICE, "teacher", "department_head");
+  if (r.size) items.push({ to: "/app/events", label: "Events & Calendar", icon: PartyPopper, id: "events" });
+  if (r.size) items.push({ to: "/app/notifications", label: "Notifications", icon: Bell, id: "notifications" });
+  if (fam) {
+    items.push({ to: "/app/student-profile", label: "Student Profile", icon: IdCard, id: "student-profile" });
+    items.push({ to: "/app/my-teachers", label: "My Teachers", icon: Presentation, id: "my-teachers" });
+    items.push({ to: "/app/fees", label: "Biglyp Fee Management", icon: Wallet, id: "fees" });
+    items.push({ to: "/app/sms-history", label: "SMS History", icon: MessageSquareText, id: "sms-history" });
+  }
+  if (!coach && (fam || has("institution_admin", "principal", "teacher"))) items.push({ to: "/app/birthdays", label: "Birthdays", icon: Cake, id: "birthdays" });
   if (has(...OFFICE, "teacher", "parent", "student", "department_head")) {
     items.push({ to: "/app/attendance-calendar", label: "Attendance Calendar", icon: CalendarDays, id: "attendance-calendar" });
     items.push({ to: "/app/question-papers", label: "Question Papers", icon: FileQuestion, id: "question-papers" });
@@ -74,7 +84,7 @@ function buildNav(user) {
     items.push({ to: "/app/diary", label: "Student Diary", icon: NotebookPen, id: "diary" });
     items.push({ to: "/app/report-cards", label: "Report Cards", icon: FileText, id: "report-cards" });
   } else if (has("parent", "student")) {
-    if (has("parent")) items.push({ to: "/app/leaves", label: "Leave Requests", icon: CalendarOff, id: "leaves" });
+    items.push({ to: "/app/leaves", label: "Leave Requests", icon: CalendarOff, id: "leaves" });
     items.push({ to: "/app/datesheets", label: "Datesheets", icon: CalendarClock, id: "datesheets" });
     items.push({ to: "/app/syllabus", label: "Syllabus", icon: BookOpen, id: "syllabus" });
     items.push({ to: "/app/homework", label: "Homework", icon: BookOpenCheck, id: "homework" });

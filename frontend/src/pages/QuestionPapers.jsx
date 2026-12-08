@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { FileText, Download, Printer, KeyRound, CheckCircle2, Circle, Upload, Trash2, Clock, Award, Loader2 } from "lucide-react";
 import { useApi, api, errMsg, assetUrl } from "@/lib/api";
@@ -100,7 +100,7 @@ function PaperCard({ x, manage, onToggle, onRemove, onDone }) {
       </div>
       <div className="flex flex-wrap gap-3 text-xs text-slate-500">
         {x.max_marks && <span className="flex items-center gap-1"><Award className="h-3.5 w-3.5" />{x.max_marks} marks</span>}
-        {x.duration_min && <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{Math.floor(x.duration_min / 60)}h {x.duration_min % 60 ? `${x.duration_min % 60}m` : ""}</span>}
+        {x.duration_min && <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{[Math.floor(x.duration_min / 60) && `${Math.floor(x.duration_min / 60)}h`, x.duration_min % 60 && `${x.duration_min % 60}m`].filter(Boolean).join(" ")}</span>}
         <span className={x.solution_url ? "text-emerald-600" : ""}>{x.solution_url ? "Answer key available" : "No answer key yet"}</span>
       </div>
       <div className="mt-auto flex flex-wrap gap-2">
@@ -119,6 +119,7 @@ function PaperCard({ x, manage, onToggle, onRemove, onDone }) {
 export default function QuestionPapers() {
   const cf = useChildFilter();
   const [flt, setFlt] = useState({ group_id: "", subject: "", year: "", exam: "" });
+  useEffect(() => { setFlt({ group_id: "", subject: "", year: "", exam: "" }); }, [cf.childId]);
   const qs = new URLSearchParams(Object.entries({ ...flt, student_id: cf.isParent ? cf.childId : "" }).filter(([, v]) => v)).toString();
   const { data, mutate } = useApi(cf.ready ? `/question-papers${qs ? `?${qs}` : ""}` : null);
   if (!data) return <Loader />;
