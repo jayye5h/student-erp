@@ -4,7 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from core import now, current_principal, Principal, Repo, audit, visible_student, now_iso, today_str, db, notify, sms_configured, verify_password
+from core import now, current_principal, Principal, Repo, audit, visible_student, now_iso, today_str, db, notify, sms_configured, verify_password, new_id
 from pdfgen import build_pdf, wrap
 
 router = APIRouter(tags=["family"])
@@ -155,13 +155,23 @@ async def _broadcast(r: Repo, p: Principal, ntype, message, grade_ids=None):
     rule = next(x for x in await _rules(r) if x["type"] == ntype)
     if not rule["active"]:
         return 0
-    q = {"status": "Active"}
-    if grade_ids:
-        q["current.grade_id"] = {"$in": grade_ids}
-    studs = await r.find("students", q)
-    for s in studs:
-        await notify(p.tenant_id, f"{ntype}.broadcast", rule.get("template") or message, student=s, channels=tuple(rule["channels"]))
-    return len(studs)
+    msg = rule.get("template") or message
+    n = 0
+    if rule["audience"] in ("Staff", "Everyone"):
+        staff = await db.users.find({"tenant_id": p.tenant_id, "active": {"$ne": False}, "roles": {"$nin": ["parent", "student"]}}, {"_id": 0, "user_id": 1, "name": 1}).to_list(2000)
+        if staff:
+            await db.notifications.insert_many([{"id": new_id(), "tenant_id": p.tenant_id, "channel": "in_app", "event": f"{ntype}.broadcast", "to": u["name"],
+                                                 "user_id": u["user_id"], "student_id": None, "student_name": "Staff", "message": msg, "status": "Delivered", "created_at": now_iso()} for u in staff])
+        n += len(staff)
+    if rule["audience"] != "Staff":
+        q = {"status": "Active"}
+        if grade_ids:
+            q["current.grade_id"] = {"$in": grade_ids}
+        studs = await r.find("students", q)
+        for s in studs:
+            await notify(p.tenant_id, f"{ntype}.broadcast", msg, student=s, channels=tuple(rule["channels"]))
+        n += len(studs)
+    return n
 
 
 @router.get("/notification-rules")
@@ -227,13 +237,13 @@ async def centre(student_id: Optional[str] = None, unread: bool = False, p: Prin
     if unread:
         q["read_by"] = {"$ne": p.user_id}
     rows = await r.find("notifications", q, sort=[("created_at", -1)], limit=300,
-                        proj={"message": 1, "event": 1, "student_id": 1, "student_name": 1, "created_at": 1, "read_by": 1})
+                        proj={"id": 1, "message": 1, "event": 1, "student_id": 1, "student_name": 1, "created_at": 1, "read_by": 1})
     for x in rows:
         x["read"] = p.user_id in (x.pop("read_by", None) or [])
         x["link"] = _link(x["event"])
         x["type"] = x["event"].split(".")[0]
     unread_n = await db.notifications.count_documents({"tenant_id": p.tenant_id, "channel": "in_app", "read_by": {"$ne": p.user_id},
-                                                       "$or": [{"student_id": {"$in": [k["id"] for k in kids]}}, {"user_id": p.user_id}]})
+                                                       "$or": [{"student_id": {"$in": ids}}, {"user_id": p.user_id}]})
     return {"notifications": rows, "unread": unread_n}
 
 
@@ -272,7 +282,7 @@ async def sms_history(student_id: Optional[str] = None, category: Optional[str] 
     if q:
         f["message"] = {"$regex": re.escape(q[:60]), "$options": "i"}
     rows = await r.find("notifications", f, sort=[("created_at", -1)], limit=500,
-                        proj={"message": 1, "event": 1, "student_name": 1, "student_id": 1, "status": 1, "created_at": 1, "to": 1})
+                        proj={"id": 1, "message": 1, "event": 1, "student_name": 1, "student_id": 1, "status": 1, "created_at": 1, "to": 1})
     for x in rows:
         x["category"] = _sms_cat(x["event"])
         s = x.get("status", "")
@@ -385,8 +395,8 @@ class LinkIn(BaseModel):
 
 @router.post("/family/link-child")
 async def link_child(body: LinkIn, p: Principal = Depends(current_principal)):
-    if not p.has("parent", "student") or _manager(p) or p.has("teacher"):
-        raise HTTPException(403, "Only parent accounts can add a profile")
+    if not p.has("parent") or _manager(p) or p.has("teacher"):
+        raise HTTPException(403, "Sign in with the parent account to add a profile")
     _valid(body.dob, "date of birth")
     r = Repo(p)
     s = await r.find_one("students", {"admission_no": {"$regex": f"^{re.escape(body.admission_no.strip())}$", "$options": "i"}, "dob": body.dob})
@@ -438,6 +448,8 @@ async def datesheet_pdf(eid: str, student_id: Optional[str] = None, p: Principal
     student = None
     if student_id:
         student = await visible_student(r, p, student_id)
+        if student.get("current", {}).get("grade_id") != ex["grade_id"]:
+            raise HTTPException(400, "This student is not in the exam's class")
     elif not (_manager(p) or p.has("teacher")):
         kids = [k for k in await _kids(r, p) if k.get("current", {}).get("grade_id") == ex["grade_id"]]
         if not kids:

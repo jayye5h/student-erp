@@ -1,0 +1,50 @@
+{
+  "summary": "Iteration 21 tested the combined Student/Parent login, Events, Notifications (settings and Notification Centre), SMS history, Birthdays, Student Profile (add profile, merge, security), Diary student targeting, My Teachers, Fees 'Coming soon', the datesheet PDF and mobile at 390px. Backend: 21/21 pytest pass, after one fix I made. The bug: GET /api/notifications/centre and /api/sms-history left 'id' out of their Mongo projection, so clicking a notification could never mark it read (it sent ids:[undefined]) and every list key/testid came out as 'notif-undefined' / 'sms-undefined'. I added \"id\": 1 to both projections in routes/family.py. Frontend: every requested flow works end to end at 1920px. Specifically: the login tab is labelled 'Student / Parent' and the old switch is gone; nav is role-correct for parent, student, admin and teacher; event add, edit and soft delete, the calendar arrows, the list scopes and the category filter all work; clicking a notification marks it read and opens its page; Mark all as read works; rule toggle, channel and audience changes are saved by PUT and still there after a reload; send with the type switched off shows the warning; add profile and merge work, and student2 then gets the 'merged' message on the login page; the teacher diary targeted at selected students works and shows 'For 1 student: Aarav Mehta'; admin sees 'All sections of this class'; the PDF downloads on desktop and at 390px. One layout bug at 390px: the Datesheets page overflows horizontally.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/notifications/centre, GET /api/sms-history", "issue": "'id' was missing from the projection, so the per-item mark-read never worked (FIXED by testing agent in routes/family.py)", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "_broadcast (POST /api/notifications/send, events notify)", "issue": "The rule's 'audience' setting (Parents only / Staff / Everyone) is saved but never applied when sending. Sends always go to all active students' families."},
+      {"endpoint": "GET /api/notifications/centre?student_id=", "issue": "The 'unread' count always covers all children, even when one child is selected, so the UI shows '44 unread' while Myra is selected. Use the same ids filter as the list."},
+      {"endpoint": "GET /api/datesheets/{eid}/pdf?student_id=", "issue": "Does not check that the student's grade matches the exam's grade, so a parent can get a PDF for child A's exam labelled with child B's name and admission number."},
+      {"endpoint": "POST /api/family/link-child", "issue": "Allowed for 'student' logins and adds the 'parent' role to that student user. The spec says only the parent login exists. Consider limiting it to parent accounts."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Datesheets page at 390px", "issue": "Horizontal overflow: datesheet panels are 403px wide in a 390px viewport. The PDF button and the Room column are clipped. The grid item or table needs min-w-0 / overflow-x-auto (DsTable wrapper).", "selector": "[data-testid^='datesheet-']", "priority": "MEDIUM"},
+      {"component": "StudentProfile AddProfile/MergeAccount", "issue": "onDone calls window.location.reload() straight after toast.success, so the success toast ('X added' / 'Merged: ...') is never seen. Error toasts do show.", "selector": "[data-testid='add-profile-submit'], [data-testid='merge-submit']", "priority": "LOW"},
+      {"component": "Diary staff card", "issue": "The trash icon shows on every entry for any staff member, but the backend returns 403 when a teacher deletes another teacher's entry. Show it only to the entry's own teacher or to admins.", "selector": "[data-testid^='diary-del-']", "priority": "LOW"},
+      {"component": "Datesheets PDF link", "issue": "The PDF link always uses ex.students[0] rather than the child selected in ChildFilter.", "selector": "[data-testid^='datesheet-download-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Mobile (390px) all pages", "issues": ["The floating Classic/Playful theme toggle sits over the page eyebrow/header and on top of the open nav drawer"]},
+      {"screen": "Events dialog, SMS filters, Add-profile DOB, Diary date", "issues": ["These use native <input type=date>/<time> pickers instead of the shadcn Calendar/Popover", "Event and diary removal use window.confirm instead of a shadcn AlertDialog"]},
+      {"screen": "My Teachers", "issues": ["When the class teacher has no subject in the section (Myra 9-A, Meera Iyer), the card shows 'Class Teacher' three times (badge, subject line, designation)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter21_family_events_notifs.py", "/app/test_reports/pytest/pytest_iter21.xml"],
+  "action_items": [
+    "Fix the Datesheets mobile overflow at 390px (min-w-0 on grid children + overflow-x-auto around DsTable)",
+    "Apply the rule 'audience' in _broadcast, or remove the field",
+    "Make the centre 'unread' count respect the student_id filter",
+    "Show the add-profile/merge success toast before the reload (or call mutate/refresh the child list instead of window.location.reload)",
+    "Show diary-del only to the entry's own teacher or to managers",
+    "Validate the student/exam grade match in the datesheet PDF, and use the selected child for the PDF link",
+    "Keep the testing agent's fix: 'id' added to the /notifications/centre and /sms-history projections"
+  ],
+  "critical_code_review_comments": [
+    "routes/family.py Repo.find projections must include 'id' whenever the frontend keys or acts on rows (this was the bug I fixed)",
+    "_broadcast ignores rule.audience. send_now does not validate grade_ids",
+    "list_events month filter uses '-31' for every month (works with string comparison but is fragile). Teachers see all events, not just events for their classes. This may be intentional.",
+    "merge_account takes the password but has no rate limit or lockout, so it could be used to brute-force student logins"
+  ],
+  "updated_files": ["/app/backend/routes/family.py", "/app/backend/tests/test_iter21_family_events_notifs.py"],
+  "success_rate": {"backend": "100% (21/21 after the id projection fix)", "frontend": "~92% (all flows work; Datesheets overflows at 390px)"},
+  "seed_data_creation": "None. Everything created was TEST_-prefixed: events (soft-deleted) and diary entries (deleted by id). The 'other' notification rule was toggled and restored. Test-account changes: parent2 add-profile and merge were done in the UI and pytest, then restored by exact ids (Rohan user_id=student2 again, parent2 removed from Rohan and Bhavya, student2 active=True with merged_into unset). Leftover: in-app 'Diary: TEST_...' notifications for Myra and Aarav, and parent2's notifications are now all marked read (mark-all-read test). I did not run a real send-now broadcast with the type switched on, so that it would not notify every family. Only the switched-off path was tested.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest tests/test_iter21_family_events_notifs.py -p no:xdist -o addopts=''. TestLinkMergeCycle does link + merge for parent2/student2 and restores the seeded state in teardown via pymongo (exact ids only). Window.confirm dialogs (event/diary delete, merge) need page.on('dialog', accept) in Playwright. Teacher@greenfield sections: 10-A (class teacher) and 9-B. Myra 9-A, Aarav 10-A, Bhavya 9-A, Rohan 9-B, Tanvi 8-A."
+}

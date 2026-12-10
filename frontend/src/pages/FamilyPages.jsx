@@ -59,7 +59,7 @@ function TeacherCard({ t, badge }) {
       <Avatar name={t.name} photo={t.photo} size="h-14 w-14" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-[#1e1b4b]">{t.name}</span>{badge && <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">{badge}</span>}</div>
-        <div className="text-sm text-slate-600">{t.subjects.length ? t.subjects.join(", ") : t.designation}</div>
+        {t.subjects.length > 0 && <div className="text-sm text-slate-600">{t.subjects.join(", ")}</div>}
         <div className="text-xs text-slate-400">{t.designation} · {t.class}</div>
       </div>
       {t.email && <a href={`mailto:${t.email}`} className="text-indigo-600" title={t.email} data-testid={`teacher-mail-${t.id}`}><Mail className="h-4 w-4" /></a>}
@@ -128,7 +128,7 @@ export function StudentProfile() {
   const cf = useChildFilter();
   const { has } = useAuth();
   const { data, error, mutate } = useApi(cf.childId ? `/student-profile/${cf.childId}` : null);
-  const refresh = () => { mutate(); window.location.reload(); };
+  const refresh = () => { mutate(); setTimeout(() => window.location.reload(), 1500); };
   return (
     <div data-testid="student-profile-page">
       <PageHeader eyebrow="Profile" title="Student profile" subtitle="Student and parent details from school records. To correct anything, raise a request under Documents & Forms." />

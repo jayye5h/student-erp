@@ -47,10 +47,10 @@ export default function Datesheets() {
         </div>
       )}
       {!data ? <Loader /> : data.exams.length === 0 ? <Empty text="No datesheets published yet" testid="datesheets-empty" /> : (
-        <div className="grid gap-4" data-testid="datesheets-list">
+        <div className="grid min-w-0 gap-4" data-testid="datesheets-list">
           {data.exams.map((ex) => (
-            <Panel key={ex.id} testid={`datesheet-${ex.id}`} title={<span className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-indigo-500" /> {ex.name} · {gradeName(ex.grade_id)}</span>} action={<span className="flex items-center gap-2"><span className="text-xs text-slate-500">{ex.type}</span><a href={assetUrl(`/api/datesheets/${ex.id}/pdf${ex.students?.[0] ? `?student_id=${ex.students[0].id}` : ""}`)} download data-testid={`datesheet-download-${ex.id}`} className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"><Download className="h-3.5 w-3.5" />PDF</a></span>}>
-              <DsTable entries={ex.entries} />
+            <Panel key={ex.id} testid={`datesheet-${ex.id}`} title={<span className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-indigo-500" /> {ex.name} · {gradeName(ex.grade_id)}</span>} action={<span className="flex items-center gap-2"><span className="text-xs text-slate-500">{ex.type}</span><a href={assetUrl(`/api/datesheets/${ex.id}/pdf${ex.students?.[0] ? `?student_id=${(ex.students.find((s) => s.id === cf.childId) || ex.students[0]).id}` : ""}`)} download data-testid={`datesheet-download-${ex.id}`} className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"><Download className="h-3.5 w-3.5" />PDF</a></span>}>
+              <div className="-mx-1 overflow-x-auto px-1"><DsTable entries={ex.entries} /></div>
               {ex.students?.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2 border-t border-indigo-50 pt-3">
                   {ex.students.map((s) => (
