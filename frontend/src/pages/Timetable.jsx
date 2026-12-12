@@ -303,6 +303,9 @@ export default function Timetable() {
   const { sortedSections, sectionLabel } = useConfig();
   const [date, setDate] = useState(iso(new Date()));
   const [section, setSection] = useState("");
+  useEffect(() => {
+    if (!section && sortedSections?.length) setSection(sortedSections[0].id);
+  }, [section, sortedSections]);
   const manager = has("institution_admin", "principal");
   const teacher = has("teacher");
   const staff = manager || teacher || has("admission_staff");

@@ -1,16 +1,17 @@
 import os
 import re
+import ssl
+import asyncio
+import smtplib
 import ipaddress
 import logging
-import httpx
+from email.message import EmailMessage
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
-EMAIL_BASE_URL = "https://integrations.emergentagent.com"
-EMAIL_KEY = os.environ["EMERGENT_EMAIL_KEY"]
-EMAIL_FROM_NAME = os.environ["EMAIL_FROM_NAME"]
+EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME") or "Biglyp ERP"
 EMAIL_REPLY_TO = os.environ.get("EMAIL_REPLY_TO")
 
 _SHORTENERS = ("bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "goo.gl", "rebrand.ly")
@@ -83,30 +84,52 @@ def _assert_safe_email(subject: str, html: str) -> None:
             continue
         for m in _HOSTISH.finditer(text):
             if not _same_site(m.group(1).lower(), real):
-                raise ValueError(f"Anchor text {m.group(1)!r} ≠ real link host {real!r} (G3)")
+                raise ValueError(f"Anchor text {m.group(1)!r} != real link host {real!r} (G3)")
+
+
+def _send_smtp(to: str, subject: str, html: str) -> None:
+    host = os.environ["SMTP_HOST"]
+    port = int(os.environ.get("SMTP_PORT") or 587)
+    user = os.environ.get("SMTP_USER")
+    password = os.environ.get("SMTP_PASS")
+    from_addr = os.environ.get("SMTP_FROM") or user
+    if not from_addr:
+        raise ValueError("SMTP_FROM or SMTP_USER must be set")
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = f"{EMAIL_FROM_NAME} <{from_addr}>"
+    msg["To"] = to
+    if EMAIL_REPLY_TO:
+        msg["Reply-To"] = EMAIL_REPLY_TO
+    msg.set_content("Please view this email in an HTML-capable client.")
+    msg.add_alternative(html, subtype="html")
+
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, context=ssl.create_default_context(), timeout=20) as server:
+            if user and password:
+                server.login(user, password)
+            server.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=20) as server:
+            server.ehlo()
+            if os.environ.get("SMTP_STARTTLS", "true").lower() != "false":
+                server.starttls(context=ssl.create_default_context())
+                server.ehlo()
+            if user and password:
+                server.login(user, password)
+            server.send_message(msg)
 
 
 async def send_email(*, to: str, subject: str, html: str) -> tuple[str, str]:
     """Returns (status, detail): status is 'sent' or 'failed'."""
     _assert_safe_email(subject, html)
-    payload = {"to": [to], "subject": subject, "html": html, "from_name": EMAIL_FROM_NAME}
-    if EMAIL_REPLY_TO:
-        payload["contact_email"] = EMAIL_REPLY_TO
+    if not os.environ.get("SMTP_HOST"):
+        logger.info("SMTP_HOST not configured; skipping email to %s", to)
+        return "failed", "email_not_configured"
     try:
-        async with httpx.AsyncClient(timeout=30) as client:
-            resp = await client.post(f"{EMAIL_BASE_URL}/api/v1/email/send", headers={"X-Email-Key": EMAIL_KEY}, json=payload)
-        resp.raise_for_status()
-        return "sent", resp.json().get("id", "")
-    except httpx.HTTPStatusError as e:
-        try:
-            body = e.response.json()
-        except ValueError:
-            body = {}
-        if body.get("code") in ("insufficient_credits", "integration_disabled", "daily_limit_reached"):
-            logger.warning(f"Email paused: {body.get('code')}: {body.get('message', '')}")
-            return "failed", body.get("code")
-        logger.error(f"Email send failed: {e.response.status_code} {e.response.text}")
-        return "failed", f"http_{e.response.status_code}"
+        await asyncio.to_thread(_send_smtp, to, subject, html)
+        return "sent", "smtp"
     except Exception as e:
-        logger.error(f"Email send error: {e}")
+        logger.error("Email send error: %s", e)
         return "failed", "error"

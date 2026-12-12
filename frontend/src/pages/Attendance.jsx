@@ -87,6 +87,15 @@ function PeriodWise({ section: classSection, date, sections, label }) {
   const { data: st } = useApi("/timetable/structure");
   const [section, setSection] = useState(classSection || "");
   const [pid, setPid] = useState("");
+  useEffect(() => {
+    if (!section && (classSection || sections?.length)) setSection(classSection || sections[0]);
+  }, [section, classSection, sections]);
+  useEffect(() => {
+    if (!pid && st?.periods?.length) {
+      const firstClass = st.periods.find((x) => x.type === "class");
+      if (firstClass) setPid(firstClass.id);
+    }
+  }, [pid, st]);
   const { data, mutate, error } = useApi(section && pid ? `/timetable/period-attendance?section_id=${section}&date=${date}&period_id=${pid}` : null, { shouldRetryOnError: false });
   const [m, setM] = useState({});
   useEffect(() => {
@@ -134,7 +143,8 @@ export default function Attendance() {
   const classSecs = tdash ? tdash.sections.filter((s) => s.is_class_teacher).map((s) => s.id) : null;
   useEffect(() => {
     if (!section && classSecs?.length) setSection(classSecs[0]);
-  }, [classSecs, section]);
+    else if (!section && !classSecs && sortedSections?.length) setSection(sortedSections[0].id);
+  }, [classSecs, section, sortedSections]);
   if (!cfg) return <Loader />;
   const allowed = classSecs || sortedSections.map((s) => s.id);
   return (

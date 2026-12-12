@@ -10,6 +10,7 @@ from starlette.middleware.cors import CORSMiddleware
 from core import db, client
 from routes import auth, platform, config, admissions, students, attendance, exams, dashboard, timetable, engagement, coaching, birthdays, institution, syllabus, staff, learning, comms, uploads, forms, library, transport, helpdesk, health, report_history, crm, adoption, meals, papers, att_calendar, family
 from seed import seed_all
+from storage import init_storage
 
 app = FastAPI(title="Biglyp ERP")
 api = APIRouter(prefix="/api")
@@ -31,7 +32,8 @@ app.include_router(api)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ["CORS_ORIGINS"].split(","),
+    allow_origins=[o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(",") if o.strip()],
+    allow_origin_regex=os.environ.get("CORS_ORIGIN_REGEX") or None,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -40,6 +42,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(level
 
 @app.on_event("startup")
 async def startup():
+    await init_storage()
     await db.users.create_index("email", unique=True)
     await db.users.create_index("user_id", unique=True)
     await db.login_attempts.create_index("identifier")

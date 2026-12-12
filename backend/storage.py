@@ -1,65 +1,75 @@
-"""Temporary, swap-ready object storage (Emergent object store).
-Stores files remotely; DB keeps the canonical reference. Designed so the backend
-can later be pointed at Cloudflare R2 without touching callers."""
-import os
+"""Project-local + MongoDB-backed object storage.
+Saves uploaded files (logos, attachments) under backend/uploads/ in the project
+and also stores a copy in MongoDB (db.file_blobs) so files survive ephemeral
+container restarts on Render or Railway.
+"""
 import uuid
 import asyncio
 import logging
-import requests
+from pathlib import Path
+from bson import Binary
+from core import db
 
 logger = logging.getLogger("biglyp.storage")
 
-STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
-STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
-EMERGENT_KEY = os.environ.get("EMERGENT_LLM_KEY")
+UPLOAD_ROOT = Path(__file__).resolve().parent / "uploads"
 APP_NAME = "biglyp-erp"
-MIME_TYPES = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif",
-              "webp": "image/webp", "svg": "image/svg+xml", "pdf": "application/pdf"}
-
-_storage_key = None
-
-
-def _init(force=False):
-    global _storage_key
-    if _storage_key and not force:
-        return _storage_key
-    resp = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_KEY}, timeout=30)
-    resp.raise_for_status()
-    _storage_key = resp.json()["storage_key"]
-    return _storage_key
+MIME_TYPES = {
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "gif": "image/gif",
+    "webp": "image/webp",
+    "svg": "image/svg+xml",
+    "pdf": "application/pdf",
+}
 
 
-def _put(path, data, content_type):
-    key = _init()
-    resp = requests.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key, "Content-Type": content_type},
-                        data=data, timeout=120)
-    if resp.status_code == 404:
-        key = _init(force=True)
-        resp = requests.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key, "Content-Type": content_type},
-                            data=data, timeout=120)
-    resp.raise_for_status()
-    return resp.json()
+def _safe_disk_path(path: str) -> Path:
+    target = (UPLOAD_ROOT / path).resolve()
+    root = UPLOAD_ROOT.resolve()
+    if root not in target.parents and target != root:
+        raise ValueError("Invalid storage path")
+    return target
 
 
-def _get(path):
-    key = _init()
-    resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
-    if resp.status_code == 404:
-        key = _init(force=True)
-        resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
-    resp.raise_for_status()
-    return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
+def _write_disk(path: str, data: bytes) -> None:
+    target = _safe_disk_path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+
+
+def _read_disk(path: str) -> bytes | None:
+    target = _safe_disk_path(path)
+    if target.is_file():
+        return target.read_bytes()
+    return None
 
 
 async def init_storage():
-    return await asyncio.to_thread(_init)
+    UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
+    return "local"
 
 
 async def put_object(tenant_id, data, ext, content_type):
-    path = f"{APP_NAME}/{tenant_id}/{uuid.uuid4().hex}.{ext.lower()}"
-    await asyncio.to_thread(_put, path, data, content_type)
-    return path
+    rel_path = f"{APP_NAME}/{tenant_id}/{uuid.uuid4().hex}.{ext.lower()}"
+    await asyncio.to_thread(_write_disk, rel_path, data)
+    await db.file_blobs.update_one(
+        {"path": rel_path},
+        {"$set": {"path": rel_path, "content_type": content_type, "data": Binary(data)}},
+        upsert=True,
+    )
+    return rel_path
 
 
 async def get_object(path):
-    return await asyncio.to_thread(_get, path)
+    content = await asyncio.to_thread(_read_disk, path)
+    if content is not None:
+        ext = path.rsplit(".", 1)[-1].lower() if "." in path else ""
+        return content, MIME_TYPES.get(ext, "application/octet-stream")
+    blob = await db.file_blobs.find_one({"path": path}, {"_id": 0, "data": 1, "content_type": 1})
+    if blob and blob.get("data") is not None:
+        raw = bytes(blob["data"])
+        await asyncio.to_thread(_write_disk, path, raw)
+        return raw, blob.get("content_type") or "application/octet-stream"
+    raise FileNotFoundError(f"Stored object not found: {path}")

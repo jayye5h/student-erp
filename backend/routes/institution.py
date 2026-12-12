@@ -297,5 +297,8 @@ async def serve_file(fid: str, request: Request):
         if not u or u.get("tenant_id") != doc.get("tenant_id"):
             raise HTTPException(403, "Not allowed")
         cache = "private, max-age=3600"
-    content, ct = await get_object(doc["path"])
+    try:
+        content, ct = await get_object(doc["path"])
+    except FileNotFoundError:
+        raise HTTPException(404, "File not found")
     return Response(content=content, media_type=doc.get("content_type") or ct, headers={"Cache-Control": cache})

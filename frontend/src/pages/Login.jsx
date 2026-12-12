@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Loader2, ShieldCheck, Building2, Users, School, GraduationCap, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api, errMsg } from "@/lib/api";
+import { api, errMsg, setTokens } from "@/lib/api";
 import { useAuth, homePath } from "@/context/AuthContext";
 import { Wordmark } from "@/components/Brand";
 import { usePlayful } from "@/lib/theme";
@@ -40,18 +40,13 @@ export default function Login() {
     if (user) navigate(homePath(user), { replace: true });
   }, [user, navigate]);
 
-  const google = () => {
-    // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
-    const redirectUrl = window.location.origin + "/app";
-    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
-  };
-
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
       const { data } = await api.post("/auth/login", { email, password });
+      setTokens(data);
       const real = kindFromType(data.tenant?.type);
       if (real) saveKind(real);
       setUser(data);
@@ -122,16 +117,7 @@ export default function Login() {
           </div>
           {mode !== "staff" && <p className="mt-2 text-xs text-slate-500" data-testid="login-family-note">One login for the family: sign in with the parent's email to see every child.</p>}
 
-          <Button data-testid="login-google-btn" onClick={google} variant="outline" className="mt-5 h-11 w-full rounded-xl border-indigo-200 font-semibold">
-            <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" aria-hidden><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.8-5.5 3.8-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.2 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"/></svg>
-            Continue with Google
-          </Button>
-
-          <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-            <div className="h-px flex-1 bg-indigo-100" /> or with email <div className="h-px flex-1 bg-indigo-100" />
-          </div>
-
-          <form onSubmit={submit} className="grid gap-4">
+          <form onSubmit={submit} className="mt-6 grid gap-4">
             <Input data-testid="login-email-input" type="email" required placeholder={K.placeholder} value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 rounded-xl" />
             <Input data-testid="login-password-input" type="password" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 rounded-xl" />
             {error && <div data-testid="login-error" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}

@@ -127,7 +127,9 @@ async def email_log(p: Principal = Depends(require("config:manage"))):
 async def cron_birthdays(request: Request):
     # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
     auth = request.headers.get("authorization", "")
-    secret = os.environ["WEBHOOK_CRON_SECRET"]
+    secret = os.environ.get("WEBHOOK_CRON_SECRET")
+    if not secret:
+        raise HTTPException(503, "Cron webhook secret is not configured")
     if not auth.startswith("Bearer ") or not hmac.compare_digest(auth[7:], secret):
         raise HTTPException(401, "Unauthorized")
     try:

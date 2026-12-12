@@ -37,7 +37,7 @@ def school_days(start, end):
 
 def user_doc(email, name, roles, tid, **extra):
     return {"user_id": new_id("user_"), "email": email, "name": name, "tenant_id": tid, "roles": roles, "active": True,
-            "password_hash": hash_password(os.environ["DEMO_PASSWORD"]), "created_at": now_iso(), **extra}
+            "password_hash": hash_password(os.environ.get("DEMO_PASSWORD") or "Demo@1234"), "created_at": now_iso(), **extra}
 
 
 async def ensure_user(email, name, roles, tid, **extra):
@@ -62,8 +62,19 @@ CH_LAST = ["Singh", "Kaur", "Sharma", "Gill", "Sandhu", "Bansal", "Arora", "Malh
 
 
 async def build_college():
-    if await db.tenants.find_one({"id": CH}):
+    if (await db.tenants.find_one({"id": CH})
+            and await db.students.find_one({"tenant_id": CH})
+            and await db.grades.find_one({"tenant_id": CH})
+            and await db.users.find_one({"email": "admin@chitkara.demo"})):
         return False
+    # Clean up any partial/interrupted Chitkara seed before rebuilding
+    for coll in ("tenants", "campuses", "academic_years", "grades", "sections", "subjects", "assignments",
+                 "students", "attendance", "exams", "marks", "report_cards", "leaves", "leads",
+                 "principal_messages", "timetable_slots", "homework", "homework_submissions",
+                 "diary_entries", "circulars", "notifications"):
+        key = "id" if coll == "tenants" else "tenant_id"
+        await db[coll].delete_many({key: CH})
+    await db.users.delete_many({"$or": [{"tenant_id": CH}, {"email": {"$regex": "@chitkara\\.demo$"}}]})
     r = random.Random(77)
     await db.tenants.insert_one({
         "id": CH, "name": "Chitkara University", "legal_name": "Chitkara Educational Trust (demo)", "registration_no": "PB/UNIV/2010/0417",
@@ -1033,6 +1044,50 @@ async def fill_report_history(c):
     return len(new)
 
 
+async def fill_staff_notifications_and_birthdays():
+    non_staff = {"parent", "student", "alumni"}
+    for tid in (GF, CH, AP):
+        t = await db.tenants.find_one({"id": tid}, {"_id": 0, "name": 1})
+        if not t:
+            continue
+        staff = await db.users.find({"tenant_id": tid, "active": {"$ne": False}, "roles": {"$nin": list(non_staff)}}, {"_id": 0, "user_id": 1, "name": 1, "roles": 1}).to_list(200)
+        staff_notes = []
+        for u in staff:
+            if not set(u.get("roles") or []) - non_staff:
+                continue
+            if await db.notifications.find_one({"tenant_id": tid, "channel": "in_app", "user_id": u["user_id"]}):
+                continue
+            for k, (ev, msg) in enumerate([
+                ("event.broadcast", f"Upcoming event on calendar at {t['name']}. Check Events & Calendar for schedule."),
+                ("exam.datesheet", "Current session exam datesheets are published and ready for review."),
+                ("circular.published", "New institutional circular published under Circulars."),
+                ("attendance.summary", "Daily attendance summary is updated for your assigned classes."),
+            ]):
+                staff_notes.append(T(tid, channel="in_app", event=ev, to=u["name"], user_id=u["user_id"],
+                                     student_id=None, student_name="Staff", message=msg, status="Delivered", created_at=iso_days_ago(k)))
+        if staff_notes:
+            await db.notifications.insert_many(staff_notes)
+        # Ensure at least one student in every section has a birthday in the current month
+        secs = await db.sections.find({"tenant_id": tid}, {"_id": 0, "id": 1}).to_list(100)
+        mm = f"{TODAY.month:02d}"
+        for idx, sec in enumerate(secs):
+            studs = await db.students.find({"tenant_id": tid, "status": "Active", "current.section_id": sec["id"]}, {"_id": 0, "id": 1, "dob": 1}).to_list(50)
+            if studs and not any((s.get("dob") or "")[5:7] == mm for s in studs):
+                pick = studs[0]
+                day = min(28, max(1, TODAY.day + (idx % 5)))
+                yr = (pick.get("dob") or "2012")[:4]
+                await db.students.update_one({"tenant_id": tid, "id": pick["id"]}, {"$set": {"dob": f"{yr}-{mm}-{day:02d}"}})
+        if not await db.audit_logs.find_one({"tenant_id": tid}):
+            admin = next((u for u in staff if "institution_admin" in (u.get("roles") or [])), None) or (staff[0] if staff else None)
+            if admin:
+                await db.audit_logs.insert_many([
+                    {"id": new_id(), "tenant_id": tid, "user_id": admin["user_id"], "user_name": admin["name"], "action": "config.academic_year", "entity": "academic_year", "entity_id": "", "detail": "2026-27 active session configured", "at": iso_days_ago(5)},
+                    {"id": new_id(), "tenant_id": tid, "user_id": admin["user_id"], "user_name": admin["name"], "action": "timetable.generate", "entity": "timetable", "entity_id": "", "detail": "Weekly timetable generated", "at": iso_days_ago(3)},
+                    {"id": new_id(), "tenant_id": tid, "user_id": admin["user_id"], "user_name": admin["name"], "action": "exam.datesheet", "entity": "exam", "entity_id": "", "detail": "Exam datesheets published", "at": iso_days_ago(2)},
+                    {"id": new_id(), "tenant_id": tid, "user_id": admin["user_id"], "user_name": admin["name"], "action": "syllabus.create", "entity": "syllabus_unit", "entity_id": "", "detail": "Syllabus units seeded", "at": iso_days_ago(1)},
+                ])
+
+
 async def main():
     created = await build_college()
     for tid in (GF, CH):
@@ -1056,6 +1111,11 @@ async def main():
     await fill_coaching()
     from scripts.seed_crm import main as seed_crm
     await seed_crm()
+    from scripts.seed_family import main as seed_family
+    await seed_family()
+    from scripts.seed_papers import main as seed_papers
+    await seed_papers()
+    await fill_staff_notifications_and_birthdays()
     return created
 
 

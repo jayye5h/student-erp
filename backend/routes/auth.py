@@ -1,13 +1,16 @@
 from datetime import timedelta
+import os
 import re
-import httpx
 from fastapi import APIRouter, Request, Response, HTTPException, Depends
 from pydantic import BaseModel
+from typing import Optional
 from core import (db, now, now_iso, verify_password, hash_password, create_access_token, create_refresh_token, decode_token,
                   current_principal, Principal, USER_PROJ, new_id)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-COOKIE = dict(httponly=True, secure=True, samesite="none", path="/")
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "true").lower() != "false"
+COOKIE_SAMESITE = os.environ.get("COOKIE_SAMESITE") or ("none" if COOKIE_SECURE else "lax")
+COOKIE = dict(httponly=True, secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE, path="/")
 
 
 def _device(request: Request):
@@ -50,8 +53,8 @@ class LoginIn(BaseModel):
     password: str
 
 
-class SessionIn(BaseModel):
-    session_id: str
+class RefreshIn(BaseModel):
+    refresh_token: Optional[str] = None
 
 
 async def user_payload(uid):
@@ -65,55 +68,24 @@ async def user_payload(uid):
 @router.post("/login")
 async def login(body: LoginIn, request: Request, response: Response):
     email = body.email.strip().lower()
-    ident = f"login:{email}"
-    att = await db.login_attempts.find_one({"identifier": ident}, {"_id": 0})
-    if att and att.get("locked_until"):
-        if att["locked_until"] > now_iso():
-            raise HTTPException(429, "Too many failed attempts. Try again in 15 minutes.")
-        await db.login_attempts.delete_one({"identifier": ident})
-        att = None
     u = await db.users.find_one({"email": email}, {"_id": 0})
     if u and u.get("active") is False and u.get("password_hash") and verify_password(body.password, u["password_hash"]):
         if u.get("merged_into"):
             raise HTTPException(403, "This student login was merged into the parent account. Please sign in with the parent's email.")
         raise HTTPException(403, "This account has been deactivated. Contact your administrator.")
     if not u or not u.get("password_hash") or not verify_password(body.password, u["password_hash"]):
-        cnt = (att or {}).get("count", 0) + 1
-        upd = {"count": cnt}
-        if cnt >= 5:
-            upd["locked_until"] = (now() + timedelta(minutes=15)).isoformat()
-        await db.login_attempts.update_one({"identifier": ident}, {"$set": upd}, upsert=True)
         raise HTTPException(401, "Invalid email or password")
-    await db.login_attempts.delete_one({"identifier": ident})
     await db.users.update_one({"user_id": u["user_id"]}, {"$set": {"last_login": now_iso()}})
     sid = new_id("sess_")
     dev = _device(request)
     await db.login_sessions.insert_one({"id": sid, "user_id": u["user_id"], "kind": "password", "revoked": False,
                                         "device": dev["label"], "ua": dev["ua"], "ip": dev["ip"],
                                         "created_at": now_iso(), "last_seen": now_iso()})
-    response.set_cookie("access_token", create_access_token(u["user_id"], email, sid), max_age=900, **COOKIE)
-    response.set_cookie("refresh_token", create_refresh_token(u["user_id"], sid), max_age=604800, **COOKIE)
-    return await user_payload(u["user_id"])
-
-
-@router.post("/google/session")
-async def google_session(body: SessionIn, response: Response):
-    async with httpx.AsyncClient(timeout=15) as c:
-        r = await c.get("https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
-                        headers={"X-Session-ID": body.session_id})
-    if r.status_code != 200:
-        raise HTTPException(401, "Google sign-in failed")
-    d = r.json()
-    email = d["email"].lower()
-    u = await db.users.find_one({"email": email}, {"_id": 0})
-    if not u or u.get("active") is False:
-        raise HTTPException(403, "This Google account is not registered with any institution. Ask your administrator to add you.")
-    await db.users.update_one({"user_id": u["user_id"]}, {"$set": {"picture": d.get("picture"), "last_login": now_iso(),
-                                                                    "name": u.get("name") or d.get("name")}})
-    await db.user_sessions.insert_one({"user_id": u["user_id"], "session_token": d["session_token"],
-                                       "expires_at": now() + timedelta(days=7), "created_at": now()})
-    response.set_cookie("session_token", d["session_token"], max_age=604800, **COOKIE)
-    return await user_payload(u["user_id"])
+    access_tok = create_access_token(u["user_id"], email, sid)
+    refresh_tok = create_refresh_token(u["user_id"], sid)
+    response.set_cookie("access_token", access_tok, max_age=900, **COOKIE)
+    response.set_cookie("refresh_token", refresh_tok, max_age=604800, **COOKIE)
+    return {**(await user_payload(u["user_id"])), "access_token": access_tok, "refresh_token": refresh_tok}
 
 
 @router.get("/me")
@@ -122,8 +94,9 @@ async def me(p: Principal = Depends(current_principal)):
 
 
 @router.post("/refresh")
-async def refresh(request: Request, response: Response):
-    payload = decode_token(request.cookies.get("refresh_token") or "", "refresh")
+async def refresh(request: Request, response: Response, body: Optional[RefreshIn] = None):
+    raw_refresh = request.cookies.get("refresh_token") or (body.refresh_token if body else None) or ""
+    payload = decode_token(raw_refresh, "refresh")
     if not payload:
         raise HTTPException(401, "Invalid refresh token")
     sid = payload.get("sid")
@@ -135,8 +108,9 @@ async def refresh(request: Request, response: Response):
     u = await db.users.find_one({"user_id": payload["sub"]}, {"_id": 0})
     if not u or u.get("active") is False:
         raise HTTPException(401, "Account not active")
-    response.set_cookie("access_token", create_access_token(u["user_id"], u["email"], sid), max_age=900, **COOKIE)
-    return {"ok": True}
+    access_tok = create_access_token(u["user_id"], u["email"], sid)
+    response.set_cookie("access_token", access_tok, max_age=900, **COOKIE)
+    return {"ok": True, "access_token": access_tok}
 
 
 @router.post("/logout")
@@ -148,7 +122,7 @@ async def logout(request: Request, response: Response):
     if sid:
         await db.login_sessions.update_one({"id": sid}, {"$set": {"revoked": True}})
     for k in ("session_token", "access_token", "refresh_token"):
-        response.delete_cookie(k, path="/", secure=True, samesite="none")
+        response.delete_cookie(k, path="/", secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE)
     return {"ok": True}
 
 

@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: biglyp-erp-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: MONGO_URL
+        sync: false
+      - key: DB_NAME
+        value: biglyp_erp
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: SUPERADMIN_EMAIL
+        value: superadmin@biglyp.demo
+      - key: SUPERADMIN_PASSWORD
+        sync: false
+      - key: DEMO_PASSWORD
+        value: Demo@1234
+      - key: WEBHOOK_CRON_SECRET
+        generateValue: true

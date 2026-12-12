@@ -97,7 +97,7 @@ def _fill(tpl, a, school, **kw):
 
 
 async def message(tid, a, key, by="System", **kw):
-    """Send SMS (Twilio when configured), WhatsApp (logged) and email (Emergent email) to the applicant's parent."""
+    """Send SMS (Twilio when configured), WhatsApp (logged) and email (SMTP when configured) to the applicant's parent."""
     st = await settings(tid)
     t = await db.tenants.find_one({"id": tid}, {"_id": 0, "name": 1}) or {}
     text = _fill(st["templates"].get(key), a, t.get("name", "School"), **kw)

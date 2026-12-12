@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Loader2, RefreshCw, Send } from "lucide-react";
@@ -52,6 +52,9 @@ function StaffReportCards() {
   const manager = has("institution_admin", "principal");
   const [section, setSection] = useState("");
   const [year, setYear] = useState("");
+  useEffect(() => {
+    if (!section && sortedSections?.length) setSection(sortedSections[0].id);
+  }, [section, sortedSections]);
   const [format, setFormat] = useState("CBSE");
   const [sel, setSel] = useState([]);
   const [busy, setBusy] = useState(false);

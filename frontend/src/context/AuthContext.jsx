@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, clearTokens } from "@/lib/api";
 
 const AuthCtx = createContext(null);
 
@@ -18,15 +18,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    // Skip /me while returning from Google; AuthCallback exchanges the session first.
-    if (window.location.hash?.includes("session_id=")) {
-      return;
-    }
     checkAuth();
   }, [checkAuth]);
 
   const logout = async () => {
     await api.post("/auth/logout").catch(() => {});
+    clearTokens();
     setUser(false);
   };
 

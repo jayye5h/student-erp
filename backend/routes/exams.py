@@ -246,10 +246,13 @@ async def ai_remark(cid: str, p: Principal = Depends(require("reportcards:view")
              "subjects": [{"subject": x["subject"], "pct": x["percentage"], "grade": x["grade"]} for x in card["subjects"]],
              "overall": card["overall"], "attendance_pct": card["attendance"]["percentage"], "rank": card.get("rank"),
              "class_size": card.get("class_size"), "teacher_notes": card.get("teacher_remark", "")}
-    text = await ai.complete(
-        "You are an experienced Indian school class teacher writing report card remarks. Write a warm, specific, constructive "
-        "narrative of 60-90 words in British English: strengths, one or two areas to improve with a concrete suggestion, and "
-        "encouragement. Do not invent facts beyond the data. Plain text only, no headings.", str(facts))
+    try:
+        text = await ai.complete(
+            "You are an experienced Indian school class teacher writing report card remarks. Write a warm, specific, constructive "
+            "narrative of 60-90 words in British English: strengths, one or two areas to improve with a concrete suggestion, and "
+            "encouragement. Do not invent facts beyond the data. Plain text only, no headings.", str(facts))
+    except ai.AIDisabledError as e:
+        raise HTTPException(503, str(e))
     await r.update("report_cards", {"id": cid}, {"ai_remark": text})
     await audit(p, "reportcard.ai_remark", "report_card", cid)
     return {"ai_remark": text}

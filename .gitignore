@@ -98,7 +98,11 @@ frontend/node_modules/.cache/default-development/0.pack
 frontend/node_modules/.cache/default-development/2.pack
 .env
 .env.*
+!.env.example
 *.env
+!*.env.example
 credentials.json
 *.key
 .credentials
+backend/uploads/*
+!backend/uploads/.gitkeep

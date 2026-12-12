@@ -21,6 +21,8 @@ async def seed_crm(tid, domain):
     if await db.applicants.find_one({"tenant_id": tid}):
         return
     grades = await db.grades.find({"tenant_id": tid}, {"_id": 0}).sort("order", 1).to_list(20)
+    if not grades:
+        return
     head = await ensure_user(f"admissionhead@{domain}", "Rekha Iyer (Admission Head)", ["admission_head"], tid)
     c1 = await ensure_user(f"counsellor@{domain}", "Nikhil Bhat", ["counsellor"], tid)
     await ensure_user(f"counsellor2@{domain}", "Pooja Menon", ["counsellor"], tid)

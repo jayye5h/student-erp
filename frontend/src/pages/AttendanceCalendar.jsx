@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { ChevronLeft, ChevronRight, CalendarDays, Search } from "lucide-react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { useApi } from "@/lib/api";
@@ -83,6 +83,9 @@ function Summary({ data, month, setMonth }) {
 function StaffPicker({ value, onPick }) {
   const { data } = useApi("/students");
   const [q, setQ] = useState("");
+  useEffect(() => {
+    if (!value && data?.length) onPick(data[0].id);
+  }, [value, data, onPick]);
   const list = useMemo(() => (data || []).filter((s) => `${s.name} ${s.admission_no || ""}`.toLowerCase().includes(q.toLowerCase())).slice(0, 8), [data, q]);
   const cur = (data || []).find((s) => s.id === value);
   return (

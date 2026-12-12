@@ -319,9 +319,12 @@ async def ai_score(lid: str, p: Principal = Depends(A)):
     facts.update({"documents_submitted": f"{docs_done}/{len(lead.get('documents', []))}", "days_in_pipeline": days,
                   "stages_completed": len(lead.get("stage_history", [])),
                   "has_sibling_in_school": bool(await r.count("students", {"parent_mobile": lead["parent_mobile"]}))})
-    text = await ai.complete(
-        "You are an admissions analyst for an Indian school ERP. Score how likely this lead converts to enrolment, 0-100. "
-        "Reply ONLY with JSON: {\"score\": int, \"reason\": \"one or two short sentences\"}.", str(facts))
+    try:
+        text = await ai.complete(
+            "You are an admissions analyst for an Indian school ERP. Score how likely this lead converts to enrolment, 0-100. "
+            "Reply ONLY with JSON: {\"score\": int, \"reason\": \"one or two short sentences\"}.", str(facts))
+    except ai.AIDisabledError as e:
+        raise HTTPException(503, str(e))
     data = ai.parse_json(text) or {"score": 50, "reason": text[:200]}
     score = max(0, min(100, int(data.get("score", 50))))
     await r.update("leads", {"id": lid}, {"ai_score": score, "ai_reason": data.get("reason", "")})

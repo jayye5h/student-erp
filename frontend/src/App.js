@@ -1,11 +1,10 @@
 import "@/App.css";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ThemeProvider, ThemeSwitch } from "@/lib/theme";
 import Landing from "@/pages/Landing";
 import Login from "@/pages/Login";
-import AuthCallback from "@/pages/AuthCallback";
 import AppShell from "@/components/AppShell";
 import Home from "@/pages/Home";
 import Platform from "@/pages/Platform";
@@ -60,8 +59,6 @@ function Protected({ children }) {
 }
 
 function AppRouter() {
-  const location = useLocation();
-  if (location.hash?.includes("session_id=")) return <AuthCallback />;
   return (
     <Routes>
       <Route path="/" element={<Landing />} />

@@ -157,40 +157,33 @@ async def _user_from_request(request: Request):
                 exp = exp.replace(tzinfo=timezone.utc)
             if exp > now():
                 return s["user_id"]
-    token = request.cookies.get("access_token")
-    if not token:
-        h = request.headers.get("Authorization", "")
-        if h.startswith("Bearer "):
-            token = h[7:]
-            p = decode_token(token, "access")
-            if p:
-                return p["sub"]
-            s = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
-            if s:
-                exp = s["expires_at"]
-                if isinstance(exp, str):
-                    exp = datetime.fromisoformat(exp)
-                if exp.tzinfo is None:
-                    exp = exp.replace(tzinfo=timezone.utc)
-                if exp > now():
-                    return s["user_id"]
-            return None
-    if token:
-        p = decode_token(token, "access")
+    h = request.headers.get("Authorization", "")
+    bearer = h[7:].strip() if h.startswith("Bearer ") else ""
+    for candidate in (bearer, request.cookies.get("access_token") or ""):
+        if not candidate:
+            continue
+        p = decode_token(candidate, "access")
         if p:
             return p["sub"]
+    if bearer:
+        s = await db.user_sessions.find_one({"session_token": bearer}, {"_id": 0})
+        if s:
+            exp = s["expires_at"]
+            if isinstance(exp, str):
+                exp = datetime.fromisoformat(exp)
+            if exp.tzinfo is None:
+                exp = exp.replace(tzinfo=timezone.utc)
+            if exp > now():
+                return s["user_id"]
     return None
 
 
 async def _session_active(request: Request) -> bool:
     """True unless the presented access token belongs to a revoked login session."""
-    token = request.cookies.get("access_token")
+    h = request.headers.get("Authorization", "")
+    token = (h[7:].strip() if h.startswith("Bearer ") else "") or request.cookies.get("access_token")
     if not token:
-        h = request.headers.get("Authorization", "")
-        if h.startswith("Bearer "):
-            token = h[7:]
-    if not token:
-        return True  # Google session_token path
+        return True
     p = decode_token(token, "access")
     if not p or not p.get("sid"):
         return True  # legacy tokens without a session id

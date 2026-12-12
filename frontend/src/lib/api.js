@@ -2,14 +2,37 @@ import axios from "axios";
 import useSWR from "swr";
 import { useMemo } from "react";
 
-export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
+export const API = `${BASE}/api`;
 export const api = axios.create({ baseURL: API, withCredentials: true });
+
+const ACCESS_KEY = "biglyp_access_token";
+const REFRESH_KEY = "biglyp_refresh_token";
+
+export function setTokens(data) {
+  if (data?.access_token) localStorage.setItem(ACCESS_KEY, data.access_token);
+  if (data?.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
+}
+
+export function clearTokens() {
+  localStorage.removeItem(ACCESS_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+}
 
 export const assetUrl = (p) => {
   if (!p) return "";
   if (p.startsWith("http") || p.startsWith("data:")) return p;
-  return `${process.env.REACT_APP_BACKEND_URL}${p.startsWith("/") ? "" : "/"}${p}`;
+  return `${BASE}${p.startsWith("/") ? "" : "/"}${p}`;
 };
+
+api.interceptors.request.use((cfg) => {
+  const tok = localStorage.getItem(ACCESS_KEY);
+  if (tok && !cfg.headers?.Authorization) {
+    cfg.headers = cfg.headers || {};
+    cfg.headers.Authorization = `Bearer ${tok}`;
+  }
+  return cfg;
+});
 
 let refreshing = null;
 api.interceptors.response.use(
@@ -20,12 +43,16 @@ api.interceptors.response.use(
     if (err.response?.status === 401 && !cfg._retry && !url.includes("/auth/refresh") && !url.includes("/auth/login")) {
       cfg._retry = true;
       try {
-        refreshing = refreshing || api.post("/auth/refresh");
-        await refreshing;
+        const rt = localStorage.getItem(REFRESH_KEY);
+        refreshing = refreshing || api.post("/auth/refresh", rt ? { refresh_token: rt } : {});
+        const res = await refreshing;
+        if (res?.data?.access_token) setTokens(res.data);
         refreshing = null;
+        if (cfg.headers) delete cfg.headers.Authorization;
         return api(cfg);
       } catch (e) {
         refreshing = null;
+        clearTokens();
       }
     }
     return Promise.reject(err);
@@ -73,10 +100,13 @@ export function useConfig() {
 }
 
 export async function streamAI(question, onChunk) {
+  const tok = localStorage.getItem(ACCESS_KEY);
+  const headers = { "Content-Type": "application/json" };
+  if (tok) headers.Authorization = `Bearer ${tok}`;
   const res = await fetch(`${API}/ai/query`, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ question }),
   });
   if (!res.ok) throw new Error(res.status === 403 ? "You do not have access to AI insights" : "AI request failed");

@@ -165,12 +165,26 @@ export default function Exams() {
   const [section, setSection] = useState(params.get("section") || "");
   const [subject, setSubject] = useState(params.get("subject") || "");
   const [exam, setExam] = useState("");
-  if (!cfg || !exams) return <Loader />;
-  const sec = cfg.sections.find((s) => s.id === section);
-  const sectionItems = (isManager ? sortedSections.map((s) => s.id) : [...new Set((tdash?.assignments || []).map((a) => a.section_id))]).map((id) => ({ value: id, label: sectionLabel(id) }));
-  const subjectItems = (isManager ? cfg.subjects.map((s) => s.id) : (tdash?.assignments || []).filter((a) => a.section_id === section).map((a) => a.subject_id))
+  const sec = cfg?.sections.find((s) => s.id === section);
+  const sectionItems = !cfg ? [] : (isManager ? sortedSections.map((s) => s.id) : [...new Set((tdash?.assignments || []).map((a) => a.section_id))]).map((id) => ({ value: id, label: sectionLabel(id) }));
+  const subjectItems = !cfg ? [] : (isManager ? cfg.subjects.map((s) => s.id) : (tdash?.assignments || []).filter((a) => a.section_id === section).map((a) => a.subject_id))
     .filter((id) => !sec || (cfg.subjects.find((s) => s.id === id)?.grade_ids || []).includes(sec.grade_id)).map((id) => ({ value: id, label: subjectName(id) }));
-  const examItems = exams.filter((e) => !sec || e.grade_id === sec.grade_id).map((e) => ({ value: e.id, label: `${e.name} (${cfg.academic_years.find((y) => y.id === e.academic_year_id)?.name})` }));
+  const examItems = !cfg || !exams ? [] : exams.filter((e) => !sec || e.grade_id === sec.grade_id).map((e) => ({ value: e.id, label: `${e.name} (${cfg.academic_years.find((y) => y.id === e.academic_year_id)?.name})` }));
+  const firstSection = sectionItems[0]?.value || "";
+  const firstSubject = subjectItems[0]?.value || "";
+  const firstExam = examItems[0]?.value || "";
+  const hasSubject = subjectItems.some((x) => x.value === subject);
+  const hasExam = examItems.some((x) => x.value === exam);
+  useEffect(() => {
+    if (!section && firstSection) setSection(firstSection);
+  }, [section, firstSection]);
+  useEffect(() => {
+    if (section && (!subject || !hasSubject) && firstSubject) setSubject(firstSubject);
+  }, [section, subject, hasSubject, firstSubject]);
+  useEffect(() => {
+    if (section && (!exam || !hasExam) && firstExam) setExam(firstExam);
+  }, [section, exam, hasExam, firstExam]);
+  if (!cfg || !exams) return <Loader />;
   const lock = async (e) => {
     await api.post(`/exams/${e.id}/status/${e.status === "Locked" ? "unlock" : "lock"}`).catch((x) => toast.error(errMsg(x)));
     mutate();

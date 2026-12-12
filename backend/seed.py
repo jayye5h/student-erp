@@ -12,8 +12,8 @@ LAST = ["Sharma", "Patel", "Iyer", "Reddy", "Kulkarni", "Deshpande", "Nair", "Jo
 
 
 async def seed_superadmin():
-    email = os.environ["SUPERADMIN_EMAIL"].lower()
-    pw = os.environ["SUPERADMIN_PASSWORD"]
+    email = (os.environ.get("SUPERADMIN_EMAIL") or "superadmin@biglyp.demo").lower()
+    pw = os.environ.get("SUPERADMIN_PASSWORD") or "SuperAdmin@1234"
     u = await db.users.find_one({"email": email}, {"_id": 0})
     if not u:
         await db.users.insert_one({"user_id": new_id("user_"), "email": email, "name": "Chaitanya Mehta", "platform_role": "super_admin",
@@ -24,7 +24,7 @@ async def seed_superadmin():
 
 def _user(email, name, roles, tid=TID):
     return {"user_id": new_id("user_"), "email": email, "name": name, "tenant_id": tid, "roles": roles, "active": True,
-            "password_hash": hash_password(os.environ["DEMO_PASSWORD"]), "created_at": now_iso()}
+            "password_hash": hash_password(os.environ.get("DEMO_PASSWORD") or "Demo@1234"), "created_at": now_iso()}
 
 
 def school_days(start, end):
